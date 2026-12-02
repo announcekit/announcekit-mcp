@@ -12,6 +12,8 @@ interface Result {
 export default defineTool({
   name: "save_post_template",
   title: "Save Post Template",
+  // Stays inside the workspace: nothing here is shown to or notifies the audience.
+  annotations: { openWorldHint: false },
   description:
     "Creates a reusable post template (or updates one if post_template_id is given).",
   inputSchema: {

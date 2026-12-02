@@ -12,6 +12,8 @@ interface Result {
 export default defineTool({
   name: "save_label",
   title: "Save Label",
+  // Stays inside the workspace: nothing here is shown to or notifies the audience.
+  annotations: { openWorldHint: false },
   description:
     "Creates a label (or updates one if label_id is given). The `applies_to` " +
     "options control where the label can be used (posts, feature requests, roadmap).",

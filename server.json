@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.announcekit/announcekit-mcp",
+  "title": "AnnounceKit",
+  "description": "Manage your AnnounceKit changelog, release notes, feedback, feature requests and roadmap.",
+  "version": "0.1.0",
+  "websiteUrl": "https://announcekit.app/mcp",
+  "repository": {
+    "url": "https://github.com/announcekit/announcekit-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.announcekit.app/mcp"
+    }
+  ]
+}

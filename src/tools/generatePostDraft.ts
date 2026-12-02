@@ -18,6 +18,8 @@ interface ProjectInfo {
 export default defineTool({
   name: "generate_post_draft",
   title: "Generate Post Draft (AI)",
+  // Stays inside the workspace: nothing here is shown to or notifies the audience.
+  annotations: { openWorldHint: false },
   description:
     "Generates announcement body text with AnnounceKit's built-in AI from a short " +
     "feature title. Returns the generated HTML body — review it, then use " +

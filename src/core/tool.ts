@@ -35,7 +35,7 @@ export interface ToolDefinition<Shape extends ZodRawShape = ZodRawShape> {
    * defaults (read-only for list_/get_ tools; never destructive). Set only to
    * override.
    */
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean };
   /** The actual work. Receives validated arguments and the context. */
   handler: (args: z.infer<z.ZodObject<Shape>>, ctx: ToolContext) => Promise<ToolResult>;
 }

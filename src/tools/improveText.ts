@@ -13,6 +13,8 @@ interface AiActionResult {
 export default defineTool({
   name: "improve_text",
   title: "Improve Text (AI)",
+  // Stays inside the workspace: nothing here is shown to or notifies the audience.
+  annotations: { openWorldHint: false },
   description:
     "Improves a text snippet with AnnounceKit's built-in AI: fix grammar, make it " +
     "more friendly/formal/concise, or translate it (use target_language). Max " +

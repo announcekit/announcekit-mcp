@@ -22,6 +22,10 @@ export function registerTools(server: McpServer, tools: AnyToolDefinition[], ctx
     // so destructiveHint is always false. A tool may override via its annotations.
     const readOnlyHint = tool.annotations?.readOnlyHint ?? /^(list|get)_/.test(tool.name);
     const destructiveHint = tool.annotations?.destructiveHint ?? false;
+    // openWorldHint: can the call reach beyond the user's own workspace data?
+    // Reads never do. Writes default to true because posts, feature requests and
+    // roadmap changes can become visible to (or notify) the project's audience.
+    const openWorldHint = tool.annotations?.openWorldHint ?? !readOnlyHint;
 
     server.registerTool(
       tool.name,
@@ -29,7 +33,9 @@ export function registerTools(server: McpServer, tools: AnyToolDefinition[], ctx
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
-        annotations: { readOnlyHint, destructiveHint },
+        // Directories (Claude, ChatGPT) read the display name and all hints from
+        // `annotations`, so the title is mirrored there as well.
+        annotations: { title: tool.title, readOnlyHint, destructiveHint, openWorldHint },
       },
       async (args: Record<string, unknown>) => {
         // One structured log line per call. NEVER log the token (it never reaches
