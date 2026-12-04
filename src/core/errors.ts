@@ -33,6 +33,13 @@ export class RateLimitError extends ApiError {
   }
 }
 
+/** The connection to the Announcekit API failed (network error, no HTTP answer). */
+export class UnreachableError extends ApiError {
+  constructor() {
+    super("AnnounceKit is temporarily unreachable. Try again in a moment.");
+  }
+}
+
 /** Caller-supplied input failed validation before any API call was made. */
 export class ValidationError extends McpError {}
 

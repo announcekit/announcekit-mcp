@@ -13,9 +13,14 @@
 import type { z, ZodRawShape } from "zod";
 import type { AnnouncekitClient } from "../client/announcekitClient.js";
 
-/** Dependencies available to a tool (for now just the API client). */
+/** Dependencies available to a tool. */
 export interface ToolContext {
   client: AnnouncekitClient;
+  /**
+   * Who is calling, added to each tool-call log line (hosted HTTP entry only).
+   * Never put the token, argument values or emails here.
+   */
+  log?: { user_id?: string; client?: string };
 }
 
 /** What a handler may return: plain text or an object that becomes JSON. */
