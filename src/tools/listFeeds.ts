@@ -23,6 +23,7 @@ export default defineTool({
   description:
     "Lists the project's changelog feeds (the public pages where posts appear), " +
     "including their URLs and visibility.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
   },

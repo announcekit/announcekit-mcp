@@ -12,6 +12,7 @@ export default defineTool({
   description:
     "Schedules a post to become visible at a future date/time (its status becomes " +
     "Scheduled). Use publish_post to go live immediately instead.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID to schedule"),

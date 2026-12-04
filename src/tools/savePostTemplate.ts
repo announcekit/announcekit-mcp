@@ -14,6 +14,7 @@ export default defineTool({
   title: "Save Post Template",
   description:
     "Creates a reusable post template (or updates one if post_template_id is given).",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     title: z.string().describe("Template title"),

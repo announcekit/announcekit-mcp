@@ -6,6 +6,7 @@
  * all tools. Only the TRANSPORT and HOW the client is created differ per entry.
  */
 
+import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import type { ToolContext } from "./core/tool.js";
@@ -13,7 +14,11 @@ import { registerTools } from "./core/registry.js";
 import { allTools } from "./tools/index.js";
 import { registerPrompts } from "./prompts/index.js";
 
-export const SERVER_INFO = { name: "announcekit-mcp", version: "0.1.0" };
+// The version lives in package.json only (server.json for the MCP Registry
+// repeats it). package.json sits one level above both src/ and dist/.
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+
+export const SERVER_INFO = { name: "announcekit-mcp", version };
 export const TOOL_COUNT = allTools.length;
 
 // Sent to the client at initialize — guides the model so non-technical users get

@@ -17,6 +17,7 @@ export default defineTool({
   description:
     "Sends a reply on a feature request (notifies its subscribers). Use this to " +
     "update voters, e.g. 'we shipped this'.",
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     feature_request_id: z.string().describe("The feature request ID"),

@@ -34,6 +34,7 @@ export default defineTool({
     "Returns NPS health metrics for a post's survey: the NPS score, response counts " +
     "(promoters/passives/detractors) and the percentage distribution. Create an NPS " +
     "survey with create_post using type='nps'.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID of the NPS survey"),

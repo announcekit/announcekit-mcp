@@ -32,6 +32,7 @@ export default defineTool({
     "Lists the project's audience: end users who viewed or interacted with " +
     "announcements, with name/email (when known), last-seen date, and whether " +
     "they follow the changelog.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     page: z.number().int().min(0).optional().describe("Page number, starting at 0"),

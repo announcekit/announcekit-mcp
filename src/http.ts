@@ -48,6 +48,17 @@ app.get("/.well-known/oauth-protected-resource", (req, res) => {
   });
 });
 
+// ChatGPT app directory domain check: serve the challenge token exactly, as
+// plain text. 404 until OPENAI_APPS_CHALLENGE_TOKEN is set.
+app.get("/.well-known/openai-apps-challenge", (_req, res) => {
+  const token = process.env.OPENAI_APPS_CHALLENGE_TOKEN;
+  if (!token) {
+    res.sendStatus(404);
+    return;
+  }
+  res.type("text/plain").send(token);
+});
+
 // One single-line JSON log entry on stderr (no stack traces).
 function log(level: "warn" | "error", msg: string, fields: Record<string, unknown> = {}): void {
   console.error(JSON.stringify({ ts: new Date().toISOString(), level, msg, ...fields }));

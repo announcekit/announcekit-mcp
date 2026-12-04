@@ -13,6 +13,7 @@ export default defineTool({
   description:
     "Publishes a draft post so it becomes live now. Only call this when the user " +
     "explicitly asks to publish. To publish at a future date use schedule_post instead.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID to publish"),

@@ -36,6 +36,7 @@ export default defineTool({
     "Reads a single post in full detail: status, dates, labels, which widgets it " +
     "is limited to, and the title/body for every locale. Use before editing, " +
     "translating, or reviewing a post.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID (from list_posts)"),

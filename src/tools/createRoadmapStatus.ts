@@ -15,6 +15,7 @@ export default defineTool({
   description:
     "Creates a roadmap status column (e.g. 'Planned', 'In Progress', 'Done'), or " +
     "updates one if status_id is given.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     name: z.string().describe("Column name"),

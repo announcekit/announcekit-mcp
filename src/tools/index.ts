@@ -5,8 +5,8 @@
  *   1) write the file under tools/ (export default defineTool({...}))
  *   2) import it here and add it to allTools
  *
- * Policy: the MCP server exposes NO delete/destructive operations — only read,
- * create, and update. Deletions are intentionally dashboard-only.
+ * Policy: the MCP server exposes NO delete operations — only read, create, and
+ * update. Deletions are intentionally dashboard-only.
  */
 
 import type { AnyToolDefinition } from "../core/tool.js";
@@ -31,10 +31,6 @@ import updatePostLocale from "./updatePostLocale.js";
 // post templates
 import listPostTemplates from "./listPostTemplates.js";
 import savePostTemplate from "./savePostTemplate.js";
-
-// AI helpers (server-side AnnounceKit AI)
-import generatePostDraft from "./generatePostDraft.js";
-import improveText from "./improveText.js";
 
 // insight & stats
 import getPostStats from "./getPostStats.js";
@@ -79,9 +75,6 @@ export const allTools: AnyToolDefinition[] = [
   // templates
   listPostTemplates,
   savePostTemplate,
-  // AI
-  generatePostDraft,
-  improveText,
   // insight
   getPostStats,
   getPostStatusSummary,

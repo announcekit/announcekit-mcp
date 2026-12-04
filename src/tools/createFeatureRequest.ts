@@ -17,6 +17,7 @@ export default defineTool({
     "Creates a feature request in a project (or updates one if feature_request_id " +
     "is given). Optionally attach it to a roadmap item (issue_id) and labels, or " +
     "mark it internal/approved.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     title: z.string().describe("Feature request title"),

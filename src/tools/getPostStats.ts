@@ -57,6 +57,7 @@ export default defineTool({
     "a project's posts over a date range, ranked by views. Dates default to the last 30 days " +
     "and the range is capped at 6 months. Pass post_id to return just that post's stats. " +
     "Good for 'how did my posts perform last month?'.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     start_date: z.string().optional().describe("Start date YYYY-MM-DD (optional; defaults to 30 days ago)"),

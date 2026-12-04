@@ -28,6 +28,7 @@ export default defineTool({
   description:
     "Lists the project's feature requests with vote and comment counts. Sort by " +
     "TOP (most votes), TRENDING, or NEW. Good for 'what do users want most?'.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     sort_by: z.enum(["TOP", "TRENDING", "NEW"]).optional().describe("Sort order (default NEW)"),
