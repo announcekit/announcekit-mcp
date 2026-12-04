@@ -10,10 +10,8 @@
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { resolveTargetingInput } from "./widgetTargeting.js";
-
-interface ProjectLocaleResult {
-  project: { locale: string };
-}
+import { assertDefaultLocale, fetchProjectLocales, matchEnabledLocale } from "./projectLocales.js";
+import { ValidationError } from "../core/errors.js";
 
 interface SavePostResult {
   savePost: {
@@ -30,8 +28,9 @@ export default defineTool({
   description:
     "Creates a new post (announcement) in a project. By default it is saved as " +
     "a DRAFT so the user can review and publish it from the Announcekit UI. " +
-    "Supports an optional locale (defaults to the project's default locale), " +
-    "labels, scheduling via visible_at, and limiting the post to specific " +
+    "title/body/summary are the project's default-language version (see " +
+    "default_locale in list_projects); pass other languages in translations. " +
+    "Supports labels, scheduling via visible_at, and limiting the post to specific " +
     "widgets. Only set is_draft=false to publish immediately when the user " +
     "explicitly asks to.",
   inputSchema: {
@@ -39,7 +38,24 @@ export default defineTool({
     title: z.string().describe("Post title"),
     body: z.string().describe("Post body. HTML is supported (e.g. <p>...</p>, <ul><li>...)."),
     summary: z.string().optional().describe("Short summary (optional)"),
-    locale: z.string().optional().describe("Locale id, e.g. 'en'. If omitted, the project's default locale is used."),
+    locale: z
+      .string()
+      .optional()
+      .describe(
+        "Optional. Must be the project's default locale (default_locale from list_projects); " +
+          "any other value is rejected. Omit it to use the default.",
+      ),
+    translations: z
+      .array(
+        z.object({
+          locale: z.string().describe("Locale id enabled on the project (locales from list_projects), not the default"),
+          title: z.string().describe("Title in this language"),
+          body: z.string().describe("Body in this language, HTML supported"),
+          summary: z.string().optional().describe("Short summary in this language (optional)"),
+        }),
+      )
+      .optional()
+      .describe("Other language versions of the post, saved in the same call."),
     is_draft: z.boolean().optional().describe("Save as draft. Defaults to true (recommended)."),
     labels: z.array(z.string()).optional().describe("Label IDs to assign (from list_labels)."),
     visible_at: z.string().optional().describe("Schedule the visibility date (YYYY-MM-DD). If omitted, the post becomes visible now when published."),
@@ -66,16 +82,20 @@ export default defineTool({
     const { project_id, title, body, summary, locale, is_draft, labels, visible_at, type } = args;
     const draft = is_draft ?? true; // default: safe draft
 
-    // Resolve the locale: use the provided one, otherwise the project's default.
-    let localeId = locale;
-    if (!localeId) {
-      const p = await client.graphql<ProjectLocaleResult>(
-        `query ProjectLocale($project_id: ID!) {
-           project(project_id: $project_id) { locale }
-         }`,
-        { project_id }
-      );
-      localeId = p.project.locale;
+    // The API requires a version in the project's default locale (exact id) and
+    // accepts locales the project has not enabled, so check both here.
+    const pl = await fetchProjectLocales(client, project_id);
+    assertDefaultLocale(pl, locale, "post", "as title/body and other languages in translations");
+    const contents = [{ locale_id: pl.defaultLocale, title, body, summary }];
+    for (const t of args.translations ?? []) {
+      const id = matchEnabledLocale(pl, t.locale);
+      if (contents.some((c) => c.locale_id === id)) {
+        throw new ValidationError(
+          `Locale '${t.locale}' appears twice. The default language '${pl.defaultLocale}' goes in ` +
+            `title/body; each translation needs a different enabled locale.`,
+        );
+      }
+      contents.push({ locale_id: id, title: t.title, body: t.body, summary: t.summary });
     }
 
     const data = await client.graphql<SavePostResult>(
@@ -105,7 +125,7 @@ export default defineTool({
        }`,
       {
         project_id,
-        contents: [{ locale_id: localeId, title, body, summary }],
+        contents,
         is_draft: draft,
         labels,
         visible_at,
@@ -117,6 +137,7 @@ export default defineTool({
     return {
       created: true,
       post: data.savePost,
+      locales: contents.map((c) => c.locale_id),
       note: draft ? "Saved as DRAFT. Review and publish it from the Announcekit UI." : "Published.",
     };
   },
