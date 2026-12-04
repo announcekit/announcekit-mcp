@@ -27,6 +27,7 @@ import updatePost from "./updatePost.js";
 import publishPost from "./publishPost.js";
 import schedulePost from "./schedulePost.js";
 import updatePostLocale from "./updatePostLocale.js";
+import prepareImageUpload from "./prepareImageUpload.js";
 
 // post templates
 import listPostTemplates from "./listPostTemplates.js";
@@ -72,6 +73,7 @@ export const allTools: AnyToolDefinition[] = [
   publishPost,
   schedulePost,
   updatePostLocale,
+  prepareImageUpload,
   // templates
   listPostTemplates,
   savePostTemplate,

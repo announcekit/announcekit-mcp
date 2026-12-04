@@ -12,6 +12,7 @@ import { defineTool } from "../core/tool.js";
 import { resolveTargetingInput } from "./widgetTargeting.js";
 import { assertDefaultLocale, fetchProjectLocales, matchEnabledLocale } from "./projectLocales.js";
 import { ValidationError } from "../core/errors.js";
+import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
 
 interface SavePostResult {
   savePost: {
@@ -19,6 +20,7 @@ interface SavePostResult {
     status: string | null;
     is_draft: boolean;
     visible_at: string;
+    edit_url: string;
   };
 }
 
@@ -32,12 +34,18 @@ export default defineTool({
     "default_locale in list_projects); pass other languages in translations. " +
     "Supports labels, scheduling via visible_at, and limiting the post to specific " +
     "widgets. Only set is_draft=false to publish immediately when the user " +
-    "explicitly asks to.",
+    "explicitly asks to. " +
+    imagesHelp(true),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID (from list_projects)"),
     title: z.string().describe("Post title"),
-    body: z.string().describe("Post body. HTML is supported (e.g. <p>...</p>, <ul><li>...)."),
+    body: z
+      .string()
+      .describe(
+        "Post body. HTML is supported (e.g. <p>...</p>, <ul><li>...). Images: <img src=\"https://...\">; " +
+          "outside images are copied into AnnounceKit when the post is saved.",
+      ),
     summary: z.string().optional().describe("Short summary (optional)"),
     locale: z
       .string()
@@ -57,6 +65,13 @@ export default defineTool({
       )
       .optional()
       .describe("Other language versions of the post, saved in the same call."),
+    cover_image_url: z
+      .string()
+      .optional()
+      .describe(
+        "Cover image: a public image URL (copied into AnnounceKit first) or the link from prepare_image_upload. " +
+          "If it cannot be copied, nothing is saved.",
+      ),
     is_draft: z.boolean().optional().describe("Save as draft. Defaults to true (recommended)."),
     labels: z.array(z.string()).optional().describe("Label IDs to assign (from list_labels)."),
     visible_at: z.string().optional().describe("Schedule the visibility date (YYYY-MM-DD). If omitted, the post becomes visible now when published."),
@@ -99,6 +114,11 @@ export default defineTool({
       contents.push({ locale_id: id, title: t.title, body: t.body, summary: t.summary });
     }
 
+    // The cover first: it blocks the save, so nothing else is copied when it fails.
+    const image_id = args.cover_image_url ? await resolveCover(client, project_id, args.cover_image_url) : undefined;
+    const images = await copyBodyImages(client, project_id, contents.map((c) => c.body));
+    contents.forEach((c, i) => (c.body = images.bodies[i]));
+
     const data = await client.graphql<SavePostResult>(
       `mutation CreatePost(
          $project_id: ID!
@@ -108,6 +128,7 @@ export default defineTool({
          $visible_at: Date
          $type: String
          $segment_filters: JSONObject
+         $image_id: ID
        ) {
          savePost(
            project_id: $project_id
@@ -117,11 +138,13 @@ export default defineTool({
            visible_at: $visible_at
            type: $type
            segment_filters: $segment_filters
+           image_id: $image_id
          ) {
            id
            status
            is_draft
            visible_at
+           edit_url
          }
        }`,
       {
@@ -132,14 +155,23 @@ export default defineTool({
         visible_at,
         type,
         segment_filters: resolveTargetingInput(args),
+        image_id,
       }
     );
 
+    const { edit_url, ...post } = data.savePost;
     return {
       created: true,
-      post: data.savePost,
+      post,
+      edit_url,
       locales: contents.map((c) => c.locale_id),
-      note: draft ? "Saved as DRAFT. Review and publish it from the Announcekit UI." : "Published.",
+      ...(images.images_not_copied.length ? { images_not_copied: images.images_not_copied } : {}),
+      note: [
+        draft ? "Saved as DRAFT. Review and publish it from the Announcekit UI (edit_url)." : "Published.",
+        imagesNote(images.images_not_copied, edit_url),
+      ]
+        .filter(Boolean)
+        .join(" "),
     };
   },
 });

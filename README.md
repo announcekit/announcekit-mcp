@@ -26,7 +26,7 @@ carry a scope:
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
 | `read`  | queries only (the 16 read tools)                  |
-| `write` | read + create/update (all 28 tools, no deletes)   |
+| `write` | read + create/update (all 29 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -76,22 +76,28 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (28)
+## Tools (29)
 
 **Read (16):** `list_projects`, `list_labels`, `list_widgets`, `list_posts`,
 `get_post`, `list_post_templates`, `get_post_stats`, `get_post_status_summary`,
 `list_feedback`, `list_activities`, `get_nps`, `list_segments`,
 `list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
 
-**Write / create / update (12):** `save_label`, `create_post`, `update_post`,
-`publish_post`, `schedule_post`, `update_post_locale`, `save_post_template`,
-`create_feature_request`, `comment_feature_request`, `reply_feature_request`,
-`create_roadmap_item`, `create_roadmap_status`
+**Write / create / update (13):** `save_label`, `create_post`, `update_post`,
+`publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
+`save_post_template`, `create_feature_request`, `comment_feature_request`,
+`reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
 
-A `read` token exposes the 16 read tools; a `write` token exposes all 28.
+A `read` token exposes the 16 read tools; a `write` token exposes all 29.
 
 Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
 `openWorldHint` in its own file (`annotations`).
+
+**Images in posts:** an `<img>` with a public URL in a post body, and
+`cover_image_url`, are copied into AnnounceKit when the post is saved. A file on
+your computer goes through `prepare_image_upload` (a one-time upload link and a
+ready `curl` command). A picture pasted into a chat cannot reach the tools: add
+it in the editor through the `edit_url` every post tool returns.
 
 ---
 

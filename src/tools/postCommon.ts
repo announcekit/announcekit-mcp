@@ -8,6 +8,9 @@
  * `flags` has to be sent back explicitly: the API rebuilds a post's booster
  * flags from what the request carries, so omitting the field clears the
  * pop-up/notification/bar boosters configured on that post.
+ *
+ * `image_id` (the cover) is the opposite: leave the variable out and the API
+ * keeps the stored cover; set it only when the cover changes (null removes it).
  */
 
 import type { AnnouncekitClient } from "../client/announcekitClient.js";
@@ -86,6 +89,7 @@ export const SAVE_POST_MUTATION = `
     $labels: [ID!]
     $flags: [String!]
     $segment_filters: JSONObject
+    $image_id: ID
   ) {
     savePost(
       project_id: $project_id
@@ -98,14 +102,16 @@ export const SAVE_POST_MUTATION = `
       labels: $labels
       flags: $flags
       segment_filters: $segment_filters
+      image_id: $image_id
     ) {
       id
       status
       is_draft
       visible_at
+      edit_url
     }
   }`;
 
 export interface SavePostResult {
-  savePost: { id: string; status: string | null; is_draft: boolean; visible_at: string };
+  savePost: { id: string; status: string | null; is_draft: boolean; visible_at: string; edit_url: string };
 }
