@@ -16,6 +16,7 @@ export default defineTool({
     "title/body/summary (for one locale), labels, visibility or expiry dates, or " +
     "pinned state, or which widgets it is limited to. Everything else is " +
     "preserved. Does NOT publish a draft — use publish_post for that.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID to edit"),

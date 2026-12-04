@@ -32,6 +32,7 @@ export default defineTool({
     "the status (Live/Draft/Scheduled/Expired/Paused), title, visibility date, " +
     "and which widgets it is limited to. Supports pagination and a " +
     "keyword/status filter.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID (obtained from list_projects)"),
     page: z.number().int().min(0).optional().describe("Page number, starting at 0 (default 0)"),

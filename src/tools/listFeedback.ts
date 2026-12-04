@@ -30,6 +30,7 @@ export default defineTool({
     "Lists user feedback for a project (or one post): reaction counts plus the " +
     "individual comments with who left them. Great input for 'summarize what " +
     "users said about X'.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().optional().describe("Limit to a single post (optional)"),

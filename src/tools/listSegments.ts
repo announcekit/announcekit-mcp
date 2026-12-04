@@ -17,6 +17,7 @@ export default defineTool({
   description:
     "Lists the audience segment fields and saved segment profiles of a project. " +
     "Use when the user wants to target an announcement to a specific audience.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
   },

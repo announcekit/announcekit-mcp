@@ -27,6 +27,7 @@ export default defineTool({
   description:
     "Lists recent activity events (views, clicks, feedback, votes) for a project, " +
     "optionally filtered to a single post. Shows who did what and when.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().optional().describe("Limit to one post (optional)"),

@@ -29,6 +29,7 @@ export default defineTool({
     "Lists the Announcekit projects the user can access. Use this to get the " +
     "project_id needed to create/list posts or fetch statistics, and each " +
     "project's default_locale and enabled locales.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {},
   handler: async (_args, { client }) => {
     const data = await client.graphql<MeProjects>(

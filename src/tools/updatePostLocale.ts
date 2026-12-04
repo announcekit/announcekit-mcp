@@ -1,7 +1,7 @@
 /**
  * update_post_locale — Writes the title/body for ONE locale of a post. The main
- * use case is adding translations: translate the content (yourself or via
- * improve_text) and store it under the target locale.
+ * use case is adding translations: translate the content and store it under
+ * the target locale.
  */
 
 import { z } from "zod";
@@ -23,6 +23,7 @@ export default defineTool({
     "Sets the title and body of a post for a specific locale — typically to add " +
     "or update a translation. The project must have the locale enabled. Read the " +
     "post first with get_post to see existing locales.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().describe("The post ID"),

@@ -12,8 +12,8 @@ It runs two ways:
 - **Hosted (HTTP):** point your client at our hosted endpoint and pass your token
   as a header — nothing to install.
 
-This server is **read + create/update only**. It exposes **no delete or other
-destructive operations**; those stay dashboard-only by design.
+This server is **read + create/update only**. It exposes **no delete
+operations**; those stay dashboard-only by design.
 
 ---
 
@@ -26,7 +26,7 @@ carry a scope:
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
 | `read`  | queries only (the 16 read tools)                  |
-| `write` | read + create/update (all 30 tools, no deletes)   |
+| `write` | read + create/update (all 28 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -76,20 +76,22 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (30)
+## Tools (28)
 
 **Read (16):** `list_projects`, `list_labels`, `list_widgets`, `list_posts`,
 `get_post`, `list_post_templates`, `get_post_stats`, `get_post_status_summary`,
 `list_feedback`, `list_activities`, `get_nps`, `list_segments`,
 `list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
 
-**Write / create / update (14):** `save_label`, `create_post`, `update_post`,
+**Write / create / update (12):** `save_label`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `save_post_template`,
-`generate_post_draft`, `improve_text`, `create_feature_request`,
-`comment_feature_request`, `reply_feature_request`, `create_roadmap_item`,
-`create_roadmap_status`
+`create_feature_request`, `comment_feature_request`, `reply_feature_request`,
+`create_roadmap_item`, `create_roadmap_status`
 
-A `read` token exposes the 16 read tools; a `write` token exposes all 30.
+A `read` token exposes the 16 read tools; a `write` token exposes all 28.
+
+Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
+`openWorldHint` in its own file (`annotations`).
 
 ---
 
@@ -116,7 +118,10 @@ Adding a tool = one file under `src/tools/` + one line in `src/tools/index.ts`.
 
 `Dockerfile` builds the hosted image: it runs `dist/http.js`, listens on
 `:8080`, and serves `GET /health` for load-balancer / container probes. It reads
-`ANNOUNCEKIT_API_URL` (defaults to production) and `PORT` from the environment;
+`ANNOUNCEKIT_API_URL` (defaults to production), `PORT` and, optionally,
+`OPENAI_APPS_CHALLENGE_TOKEN` (served as plain text at
+`/.well-known/openai-apps-challenge` for the ChatGPT app directory's domain
+check; the route answers 404 when unset) from the environment;
 each request authenticates with its own `Authorization: Bearer` token, so the
 process is stateless and scales horizontally.
 
@@ -124,6 +129,32 @@ process is stateless and scales horizontally.
 docker build -t announcekit-mcp .
 docker run -p 8080:8080 -e ANNOUNCEKIT_API_URL=https://announcekit.app announcekit-mcp
 ```
+
+---
+
+## Publishing to the MCP Registry
+
+Nothing publishes automatically. Run this by hand after a release that changes
+`version` in `package.json` or the hosted endpoint URL.
+
+`server.json` describes this server for the
+[MCP Registry](https://registry.modelcontextprotocol.io): the hosted endpoint
+and the npm package. The registry checks that the npm package's `mcpName`
+equals the `name` in `server.json`, so the npm version must be published first.
+
+1. Make both `version` fields in `server.json` equal `version` in
+   `package.json` (and update the remote URL if the endpoint moved).
+2. Publish the package to npm: `npm publish`.
+3. Log in to the registry. Publishing under the `io.github.announcekit/`
+   namespace needs an Owner of the `announcekit` GitHub organization and a
+   personal access token that can read org membership (classic PAT with
+   `read:org`); plain `mcp-publisher login github` only reaches your personal
+   namespace:
+   `mcp-publisher login github --token <PAT>`
+4. Check and publish: `mcp-publisher validate`, then `mcp-publisher publish`.
+
+Install the CLI with `brew install mcp-publisher` (or from the registry's
+GitHub releases).
 
 ---
 

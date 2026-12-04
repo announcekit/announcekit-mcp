@@ -15,6 +15,7 @@ export default defineTool({
   description:
     "Creates a label (or updates one if label_id is given). The `applies_to` " +
     "options control where the label can be used (posts, feature requests, roadmap).",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     name: z.string().describe("Label name"),

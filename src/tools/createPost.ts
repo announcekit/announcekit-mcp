@@ -33,6 +33,7 @@ export default defineTool({
     "Supports labels, scheduling via visible_at, and limiting the post to specific " +
     "widgets. Only set is_draft=false to publish immediately when the user " +
     "explicitly asks to.",
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID (from list_projects)"),
     title: z.string().describe("Post title"),

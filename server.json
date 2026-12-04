@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.announcekit/announcekit-mcp",
+  "title": "AnnounceKit",
+  "description": "Manage AnnounceKit changelog posts, feedback, feature requests and roadmap from your AI client.",
+  "websiteUrl": "https://announcekit.app",
+  "repository": {
+    "url": "https://github.com/announcekit/announcekit-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.announcekit.app/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer followed by your AnnounceKit access token (ak_pat_…), from Settings → API Tokens.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "announcekit-mcp",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ANNOUNCEKIT_TOKEN",
+          "description": "Your AnnounceKit access token (ak_pat_…), from Settings → API Tokens.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

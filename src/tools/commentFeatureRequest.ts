@@ -16,6 +16,7 @@ export default defineTool({
   description:
     "Adds a comment to a feature request and optionally sets its status. Use " +
     "reply_feature_request to send a message to its subscribers instead.",
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     feature_request_id: z.string().describe("The feature request ID"),

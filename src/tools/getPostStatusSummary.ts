@@ -16,6 +16,7 @@ export default defineTool({
   description:
     "Returns how many posts created in a date range are live, scheduled, draft, " +
     "and expired. Good for 'how is this month going?' style overviews.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     start_date: z.string().describe("Start date, YYYY-MM-DD"),

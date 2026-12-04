@@ -36,11 +36,15 @@ export interface ToolDefinition<Shape extends ZodRawShape = ZodRawShape> {
   /** Parameter schema (zod). The MCP SDK validates arguments with it. */
   inputSchema: Shape;
   /**
-   * Optional MCP UI hints. Usually omitted — the registry derives sensible
-   * defaults (read-only for list_/get_ tools; never destructive). Set only to
-   * override.
+   * MCP tool hints, required on every tool and sent to clients as is:
+   *  - readOnlyHint: true only if the tool changes nothing.
+   *  - destructiveHint: true if it can change or overwrite something that
+   *    already exists; false only if it can only add.
+   *  - openWorldHint: true if the effect can be seen or received outside the
+   *    workspace's team (public changelog or widget, public feedback/roadmap
+   *    pages, an email).
    */
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
   /** The actual work. Receives validated arguments and the context. */
   handler: (args: z.infer<z.ZodObject<Shape>>, ctx: ToolContext) => Promise<ToolResult>;
 }

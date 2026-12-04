@@ -27,6 +27,7 @@ export default defineTool({
   description:
     "Lists the project's product roadmap: the status columns (e.g. Planned / In " +
     "Progress / Done) and the items in them with due dates.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     page: z.number().int().min(0).optional().describe("Page number, starting at 0"),

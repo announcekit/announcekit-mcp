@@ -15,6 +15,7 @@ export default defineTool({
   description:
     "Creates a roadmap item in a status column (or updates one if issue_id is " +
     "given). Use list_roadmap first to get valid status_id values.",
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     status_id: z.string().describe("The status/column ID (from list_roadmap)"),

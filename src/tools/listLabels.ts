@@ -14,6 +14,7 @@ export default defineTool({
   name: "list_labels",
   title: "List Labels",
   description: "Lists the labels in a project. Use the IDs from here to decide which " + "label to assign when creating a post.",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
   },

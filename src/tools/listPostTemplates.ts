@@ -13,6 +13,7 @@ export default defineTool({
   name: "list_post_templates",
   title: "List Post Templates",
   description: "Lists the project's reusable post templates (id, title, body).",
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
   },
