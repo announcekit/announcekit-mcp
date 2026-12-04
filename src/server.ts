@@ -31,6 +31,13 @@ const INSTRUCTIONS = [
   "explicit step (publish_post / schedule_post) — never publish unless the user",
   "clearly asks. This server never deletes anything; deletions are done in the",
   "AnnounceKit dashboard.",
+  "Images in posts: an <img> with a public URL in a body, and cover_image_url, are",
+  "copied into AnnounceKit when the post is saved; a file on the user's computer is",
+  "uploaded with prepare_image_upload (clients that can run commands). A picture that",
+  "exists only as an attachment in this chat cannot be passed to a tool: never say it",
+  "was added. Tell the user to give a public URL of it, to upload the file with",
+  "prepare_image_upload, or to open the post's edit_url (in every post tool result)",
+  "and drop the picture into the editor, and give them that link.",
 ].join(" ");
 
 export function buildServer(ctx: ToolContext): McpServer {

@@ -17,6 +17,8 @@ interface PostResult {
     visible_at: string;
     expire_at: string | null;
     external_url: string | null;
+    edit_url: string;
+    image: { src: string } | null;
     segment_filters: string | null;
     labels: Array<{ label: { id: string; name: string } }>;
     contents: Array<{
@@ -34,8 +36,8 @@ export default defineTool({
   title: "Get Post",
   description:
     "Reads a single post in full detail: status, dates, labels, which widgets it " +
-    "is limited to, and the title/body for every locale. Use before editing, " +
-    "translating, or reviewing a post.",
+    "is limited to, the cover image, the title/body for every locale, and edit_url " +
+    "(the post's editor in the dashboard). Use before editing, translating, or reviewing a post.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
@@ -53,6 +55,8 @@ export default defineTool({
            visible_at
            expire_at
            external_url
+           edit_url
+           image { src(size: "original") }
            segment_filters
            labels { label { id name } }
            contents { locale_id title body summary url }
@@ -61,9 +65,10 @@ export default defineTool({
        }`,
       { project_id, post_id },
     );
-    const { segment_filters, ...p } = data.post;
+    const { segment_filters, image, ...p } = data.post;
     return {
       ...p,
+      ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
       targeting: summarizeTargeting(segment_filters, data.widgets),
     };
