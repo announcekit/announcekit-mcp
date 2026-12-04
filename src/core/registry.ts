@@ -34,24 +34,29 @@ export function registerTools(server: McpServer, tools: AnyToolDefinition[], ctx
       async (args: Record<string, unknown>) => {
         // One structured log line per call. NEVER log the token (it never reaches
         // here — it lives in the transport's auth header) or argument VALUES (they
-        // can hold post content / PII); only argument KEYS, for debugging. Always
-        // stderr — stdout carries the MCP protocol on the stdio transport.
+        // can hold post content / PII); only argument KEYS, for debugging. The
+        // caller's user id, User-Agent and project id tie a call to a workspace.
+        // Always stderr — stdout carries the MCP protocol on the stdio transport.
         const start = Date.now();
         const argKeys = Object.keys(args ?? {});
+        const who = {
+          ...ctx.log,
+          ...(typeof args?.project_id === "string" ? { project_id: args.project_id } : {}),
+        };
         try {
           const result = await tool.handler(args as never, ctx);
           // If it's not plain text, render it as readable JSON.
           const text = typeof result === "string" ? result : JSON.stringify(result, null, 2);
           console.error(JSON.stringify({
             ts: new Date().toISOString(), level: "info", tool: tool.name,
-            ok: true, ms: Date.now() - start, args: argKeys,
+            ok: true, ms: Date.now() - start, args: argKeys, ...who,
           }));
           return { content: [{ type: "text" as const, text }] };
         } catch (err) {
           // On error we don't take the server down; we return isError to the client.
           console.error(JSON.stringify({
             ts: new Date().toISOString(), level: "error", tool: tool.name,
-            ok: false, ms: Date.now() - start, args: argKeys,
+            ok: false, ms: Date.now() - start, args: argKeys, ...who,
             error: err instanceof Error ? err.message : String(err),
           }));
           return {

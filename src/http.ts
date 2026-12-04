@@ -48,6 +48,15 @@ app.get("/.well-known/oauth-protected-resource", (req, res) => {
   });
 });
 
+// One single-line JSON log entry on stderr (no stack traces).
+function log(level: "warn" | "error", msg: string, fields: Record<string, unknown> = {}): void {
+  console.error(JSON.stringify({ ts: new Date().toISOString(), level, msg, ...fields }));
+}
+
+function rpcError(res: express.Response, status: number, code: number, message: string): void {
+  res.status(status).json({ jsonrpc: "2.0", error: { code, message }, id: null });
+}
+
 function bearer(req: express.Request): string | null {
   const h = req.header("authorization") ?? "";
   return h.startsWith("Bearer ") ? h.slice("Bearer ".length).trim() : null;
@@ -70,21 +79,22 @@ function unauthorized(req: express.Request, res: express.Response): void {
 // raw tokens are not kept around. A revoked token works for at most the TTL.
 const TOKEN_CACHE_TTL_MS = 60_000;
 const TOKEN_CACHE_MAX = 10_000;
-const validTokens = new Map<string, number>(); // sha256(token) -> expiresAt
+const validTokens = new Map<string, { expiresAt: number; userId: string }>(); // keyed by sha256(token)
 
-async function isValidToken(client: AnnouncekitClient, token: string): Promise<boolean> {
+/** Returns the token owner's user id, or null when the token is not valid. */
+async function validateToken(client: AnnouncekitClient, token: string): Promise<string | null> {
   const key = createHash("sha256").update(token).digest("hex");
-  const expiresAt = validTokens.get(key);
-  if (expiresAt !== undefined && expiresAt > Date.now()) return true;
+  const cached = validTokens.get(key);
+  if (cached !== undefined && cached.expiresAt > Date.now()) return cached.userId;
   validTokens.delete(key);
 
   const data = await client.graphql<{ me: { id: string } | null }>("query { me { id } }");
-  if (!data.me) return false;
+  if (!data.me) return null;
 
   // Map keeps insertion order, so the first key is the oldest entry.
   if (validTokens.size >= TOKEN_CACHE_MAX) validTokens.delete(validTokens.keys().next().value!);
-  validTokens.set(key, Date.now() + TOKEN_CACHE_TTL_MS);
-  return true;
+  validTokens.set(key, { expiresAt: Date.now() + TOKEN_CACHE_TTL_MS, userId: String(data.me.id) });
+  return String(data.me.id);
 }
 
 app.post("/mcp", async (req, res) => {
@@ -102,39 +112,31 @@ app.post("/mcp", async (req, res) => {
   });
   // Validate before dispatch: tool errors are returned inside HTTP 200 and
   // cannot trigger the client's OAuth recovery flow.
+  let userId: string;
   try {
-    if (!(await isValidToken(client, token))) {
+    const id = await validateToken(client, token);
+    if (id === null) {
       unauthorized(req, res);
       return;
     }
+    userId = id;
   } catch (err) {
     if (err instanceof AuthError) {
       unauthorized(req, res);
     } else if (err instanceof RateLimitError) {
-      console.error(JSON.stringify({
-        ts: new Date().toISOString(), level: "warn", msg: "token validation rate limited",
-        retry_after: err.retryAfterSeconds,
-      }));
+      log("warn", "token validation rate limited", { retry_after: err.retryAfterSeconds });
       if (err.retryAfterSeconds !== undefined) res.set("Retry-After", String(err.retryAfterSeconds));
-      res.status(429).json({
-        jsonrpc: "2.0",
-        error: { code: -32000, message: err.message },
-        id: null,
-      });
+      rpcError(res, 429, -32000, err.message);
     } else {
-      console.error(JSON.stringify({
-        ts: new Date().toISOString(), level: "error", msg: "token validation failed",
-        error: err instanceof Error ? err.message : String(err),
-      }));
-      res.status(500).json({
-        jsonrpc: "2.0",
-        error: { code: -32603, message: "Failed to validate access token" },
-        id: null,
-      });
+      log("error", "token validation failed", { error: err instanceof Error ? err.message : String(err) });
+      rpcError(res, 500, -32603, "Failed to validate access token");
     }
     return;
   }
-  const server = buildServer({ client });
+  const server = buildServer({
+    client,
+    log: { user_id: userId, client: (req.get("user-agent") ?? "").slice(0, 80) || undefined },
+  });
   // Stateless mode: no session id, one server+transport per request.
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 
@@ -143,8 +145,14 @@ app.post("/mcp", async (req, res) => {
     server.close();
   });
 
-  await server.connect(transport);
-  await transport.handleRequest(req, res, req.body);
+  try {
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (err) {
+    log("error", "mcp request failed", { error: err instanceof Error ? err.message : String(err) });
+    if (!res.headersSent) rpcError(res, 500, -32603, "Internal error");
+    else res.end();
+  }
 });
 
 // Stateless server: GET/DELETE (SSE stream / session end) are not supported.
@@ -157,6 +165,25 @@ const methodNotAllowed = (_req: express.Request, res: express.Response) => {
 };
 app.get("/mcp", methodNotAllowed);
 app.delete("/mcp", methodNotAllowed);
+
+// Body parser and other unhandled errors: answer with a JSON-RPC error instead
+// of Express's default HTML page, and log one line without a stack trace.
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const type = (err as { type?: unknown } | null)?.type;
+  const error = err instanceof Error ? err.message : String(err);
+  if (type === "entity.parse.failed") {
+    // No error message here: JSON.parse quotes part of the body in it.
+    log("warn", "request body is not valid JSON", { status: 400 });
+    rpcError(res, 400, -32700, "Parse error");
+  } else if (type === "entity.too.large") {
+    log("warn", "request body too large", { status: 413, error });
+    rpcError(res, 413, -32600, "Request body too large");
+  } else {
+    log("error", "request failed", { status: 500, error });
+    if (!res.headersSent) rpcError(res, 500, -32603, "Internal error");
+    else res.end();
+  }
+});
 
 app.listen(PORT, () => {
   console.error(`[announcekit-mcp] ready (http) on :${PORT}. ${TOOL_COUNT} tools. API: ${config.graphqlUrl}`);

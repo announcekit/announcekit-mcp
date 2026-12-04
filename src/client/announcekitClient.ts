@@ -7,7 +7,7 @@
  */
 
 import type { AuthProvider } from "./auth.js";
-import { ApiError, AuthError, RateLimitError } from "../core/errors.js";
+import { ApiError, AuthError, RateLimitError, UnreachableError } from "../core/errors.js";
 
 interface ClientOptions {
   graphqlUrl: string;
@@ -18,6 +18,10 @@ interface ClientOptions {
    */
   clientLabel?: string;
 }
+
+/** Reads (`query ...` or `{ ... }`) are safe to resend; mutations are not. */
+const READ_DOCUMENT = /^\s*(query\b|\{)/;
+const RETRY_DELAY_MS = 250;
 
 interface GraphQLResponse<T> {
   data?: T;
@@ -33,8 +37,7 @@ export class AnnouncekitClient {
    */
   async graphql<T = unknown>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     const authHeaders = await this.opts.auth.getAuthHeaders();
-
-    const res = await fetch(this.opts.graphqlUrl, {
+    const init: RequestInit = {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -42,7 +45,22 @@ export class AnnouncekitClient {
         ...authHeaders,
       },
       body: JSON.stringify({ query, variables }),
-    });
+    };
+
+    // A dropped connection (fetch throws, no HTTP answer) is retried once for a
+    // read. A mutation is never resent: it could have been applied already.
+    let res: Response;
+    try {
+      res = await fetch(this.opts.graphqlUrl, init);
+    } catch {
+      if (!READ_DOCUMENT.test(query)) throw new UnreachableError();
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      try {
+        res = await fetch(this.opts.graphqlUrl, init);
+      } catch {
+        throw new UnreachableError();
+      }
+    }
 
     if (res.status === 401) {
       throw new AuthError("Invalid or expired access token.");
