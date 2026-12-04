@@ -25,7 +25,7 @@ export default defineTool({
     locale: z
       .string()
       .optional()
-      .describe("Locale to apply title/body/summary to. Defaults to the post's first locale."),
+      .describe("Locale to apply title/body/summary to. Defaults to the project's default locale."),
     labels: z.array(z.string()).optional().describe("Replace labels with these label IDs"),
     visible_at: z.string().optional().describe("New visibility date (ISO or YYYY-MM-DD)"),
     expire_at: z.string().optional().describe("New expiry date (ISO or YYYY-MM-DD)"),
@@ -48,14 +48,26 @@ export default defineTool({
       ),
   },
   handler: async (args, { client }) => {
-    const post = await fetchPost(client, args.project_id, args.post_id);
+    const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
+    // Without a locale, text edits go to the default-language version.
+    const [post, defaultLocale] = await Promise.all([
+      fetchPost(client, args.project_id, args.post_id),
+      editsText && !args.locale
+        ? client
+            .graphql<{ project: { locale: string } }>(
+              `query ProjectLocale($project_id: ID!) { project(project_id: $project_id) { locale } }`,
+              { project_id: args.project_id },
+            )
+            .then((d) => d.project.locale)
+        : undefined,
+    ]);
     const vars: Record<string, unknown> & { contents: Array<Record<string, unknown>> } = {
       project_id: args.project_id,
       ...preservedVars(post),
     };
 
-    if (args.title !== undefined || args.body !== undefined || args.summary !== undefined) {
-      const localeId = args.locale ?? post.contents[0]?.locale_id;
+    if (editsText) {
+      const localeId = args.locale ?? defaultLocale;
       const current = post.contents.find((c) => c.locale_id === localeId);
       if (!current && (args.title === undefined || args.body === undefined)) {
         throw new Error(
