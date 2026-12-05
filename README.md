@@ -25,8 +25,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 16 read tools)                  |
-| `write` | read + create/update (all 29 tools, no deletes)   |
+| `read`  | queries only (the 17 read tools)                  |
+| `write` | read + create/update (all 30 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -76,19 +76,20 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (29)
+## Tools (30)
 
-**Read (16):** `list_projects`, `list_labels`, `list_widgets`, `list_posts`,
-`get_post`, `list_post_templates`, `get_post_stats`, `get_post_status_summary`,
-`list_feedback`, `list_activities`, `get_nps`, `list_segments`,
-`list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
+**Read (17):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+`list_posts`, `get_post`, `list_post_templates`, `get_post_stats`,
+`get_post_status_summary`, `list_feedback`, `list_activities`, `get_nps`,
+`list_segments`, `list_external_users`, `list_feeds`, `list_feature_requests`,
+`list_roadmap`
 
 **Write / create / update (13):** `save_label`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `save_post_template`, `create_feature_request`, `comment_feature_request`,
 `reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
 
-A `read` token exposes the 16 read tools; a `write` token exposes all 29.
+A `read` token exposes the 17 read tools; a `write` token exposes all 30.
 
 Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
 `openWorldHint` in its own file (`annotations`).

@@ -1,6 +1,6 @@
 {
   "name": "announcekit-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mcpName": "io.github.announcekit/announcekit-mcp",
   "description": "AnnounceKit MCP server — connect AI clients (Claude, ChatGPT, Cursor) to AnnounceKit. Manage posts, view stats, and more over the AnnounceKit API.",
   "license": "MIT",
