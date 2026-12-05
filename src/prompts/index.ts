@@ -26,7 +26,9 @@ export function registerPrompts(server: McpServer): void {
       userMessage(
         `Draft an AnnounceKit release-note post from these changes:\n\n${changes}\n\n` +
           `Write it user-facing and concise — a clear title and a short body. If it's unclear which ` +
-          `project this is for, call list_projects and ask me. Create it as a DRAFT (do not publish).`
+          `project this is for, call list_projects and ask me. Call get_workspace for that project ` +
+          `first and respect its read_only state, enabled languages and capabilities. Create it as a ` +
+          `DRAFT (do not publish).`
       )
   );
 

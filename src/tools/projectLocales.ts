@@ -13,19 +13,27 @@ export interface ProjectLocales {
   enabled: string[];
 }
 
+/** The `locale` and `locales` fields of a Project; `locales` comes default first. */
+export interface ProjectLocaleFields {
+  locale: string;
+  locales: Array<{ locale_id: string }>;
+}
+
+export function toProjectLocales(project: ProjectLocaleFields): ProjectLocales {
+  return { defaultLocale: project.locale, enabled: project.locales.map((l) => l.locale_id) };
+}
+
 export async function fetchProjectLocales(
   client: AnnouncekitClient,
   project_id: string,
 ): Promise<ProjectLocales> {
-  const { project } = await client.graphql<{
-    project: { locale: string; locales: Array<{ locale_id: string }> };
-  }>(
+  const { project } = await client.graphql<{ project: ProjectLocaleFields }>(
     `query ProjectLocales($project_id: ID!) {
        project(project_id: $project_id) { locale locales { locale_id } }
      }`,
     { project_id },
   );
-  return { defaultLocale: project.locale, enabled: project.locales.map((l) => l.locale_id) };
+  return toProjectLocales(project);
 }
 
 function enabledList(p: ProjectLocales): string {
