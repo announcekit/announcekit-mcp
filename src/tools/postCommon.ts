@@ -36,6 +36,7 @@ export const SAVE_POST_MUTATION = `
     $partial: Boolean
     $contents: [PostContentInput!]
     $is_draft: Boolean
+    $is_pushed: Boolean
     $is_pinned: Boolean
     $visible_at: Date
     $expire_at: Date
@@ -50,6 +51,7 @@ export const SAVE_POST_MUTATION = `
       partial: $partial
       contents: $contents
       is_draft: $is_draft
+      is_pushed: $is_pushed
       is_pinned: $is_pinned
       visible_at: $visible_at
       expire_at: $expire_at
@@ -61,11 +63,25 @@ export const SAVE_POST_MUTATION = `
       id
       status
       is_draft
+      is_pushed
+      is_pinned
       visible_at
+      expire_at
+      flags
       edit_url
     }
   }`;
 
 export interface SavePostResult {
-  savePost: { id: string; status: string | null; is_draft: boolean; visible_at: string; edit_url: string };
+  savePost: {
+    id: string;
+    status: string | null;
+    is_draft: boolean;
+    is_pushed: boolean;
+    is_pinned: boolean;
+    visible_at: string;
+    expire_at: string | null;
+    flags: string[];
+    edit_url: string;
+  };
 }
