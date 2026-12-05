@@ -48,6 +48,10 @@ export class ValidationError extends McpError {}
  * Handles unknown error shapes safely.
  */
 export function formatError(err: unknown): string {
+  // The API's own sentence (a refusal names the missing permission), as it is.
+  if (err instanceof ApiError) {
+    return err.message;
+  }
   if (err instanceof McpError) {
     return `${err.name}: ${err.message}`;
   }

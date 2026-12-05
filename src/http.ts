@@ -16,7 +16,8 @@ import { loadConfig } from "./config.js";
 import { AuthError, RateLimitError } from "./core/errors.js";
 import { TokenAuthProvider } from "./client/auth.js";
 import { AnnouncekitClient } from "./client/announcekitClient.js";
-import { buildServer, TOOL_COUNT } from "./server.js";
+import { buildServer, connectServer, TOOL_COUNT } from "./server.js";
+import { type AccessSummary, fetchAccess } from "./core/toolAccess.js";
 
 const config = loadConfig();
 const PORT = Number(process.env.PORT ?? 8080);
@@ -88,24 +89,30 @@ function unauthorized(req: express.Request, res: express.Response): void {
 // client session (initialize, tools/list, tools/call, ...) would otherwise cost
 // a `me` lookup per request. Only valid tokens are cached, keyed by a hash so
 // raw tokens are not kept around. A revoked token works for at most the TTL.
+// The entry also keeps what the token may use, which decides the tool list, so
+// a changed permission shows within the TTL.
 const TOKEN_CACHE_TTL_MS = 60_000;
 const TOKEN_CACHE_MAX = 10_000;
-const validTokens = new Map<string, { expiresAt: number; userId: string }>(); // keyed by sha256(token)
+interface ValidToken {
+  userId: string;
+  summary: AccessSummary | null;
+}
+const validTokens = new Map<string, ValidToken & { expiresAt: number }>(); // keyed by sha256(token)
 
-/** Returns the token owner's user id, or null when the token is not valid. */
-async function validateToken(client: AnnouncekitClient, token: string): Promise<string | null> {
+/** Returns the token owner's user id and access summary, or null when the token is not valid. */
+async function validateToken(client: AnnouncekitClient, token: string): Promise<ValidToken | null> {
   const key = createHash("sha256").update(token).digest("hex");
   const cached = validTokens.get(key);
-  if (cached !== undefined && cached.expiresAt > Date.now()) return cached.userId;
+  if (cached !== undefined && cached.expiresAt > Date.now()) return cached;
   validTokens.delete(key);
 
-  const data = await client.graphql<{ me: { id: string } | null }>("query { me { id } }");
-  if (!data.me) return null;
+  const { userId, summary } = await fetchAccess(client);
+  if (userId === null) return null;
 
   // Map keeps insertion order, so the first key is the oldest entry.
   if (validTokens.size >= TOKEN_CACHE_MAX) validTokens.delete(validTokens.keys().next().value!);
-  validTokens.set(key, { expiresAt: Date.now() + TOKEN_CACHE_TTL_MS, userId: String(data.me.id) });
-  return String(data.me.id);
+  validTokens.set(key, { expiresAt: Date.now() + TOKEN_CACHE_TTL_MS, userId, summary });
+  return { userId, summary };
 }
 
 app.post("/mcp", async (req, res) => {
@@ -123,14 +130,14 @@ app.post("/mcp", async (req, res) => {
   });
   // Validate before dispatch: tool errors are returned inside HTTP 200 and
   // cannot trigger the client's OAuth recovery flow.
-  let userId: string;
+  let access: ValidToken;
   try {
-    const id = await validateToken(client, token);
-    if (id === null) {
+    const valid = await validateToken(client, token);
+    if (valid === null) {
       unauthorized(req, res);
       return;
     }
-    userId = id;
+    access = valid;
   } catch (err) {
     if (err instanceof AuthError) {
       unauthorized(req, res);
@@ -144,10 +151,13 @@ app.post("/mcp", async (req, res) => {
     }
     return;
   }
-  const server = buildServer({
-    client,
-    log: { user_id: userId, client: (req.get("user-agent") ?? "").slice(0, 80) || undefined },
-  });
+  const server = buildServer(
+    {
+      client,
+      log: { user_id: access.userId, client: (req.get("user-agent") ?? "").slice(0, 80) || undefined },
+    },
+    access.summary
+  );
   // Stateless mode: no session id, one server+transport per request.
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 
@@ -157,7 +167,7 @@ app.post("/mcp", async (req, res) => {
   });
 
   try {
-    await server.connect(transport);
+    await connectServer(server, transport, access.summary);
     await transport.handleRequest(req, res, req.body);
   } catch (err) {
     log("error", "mcp request failed", { error: err instanceof Error ? err.message : String(err) });

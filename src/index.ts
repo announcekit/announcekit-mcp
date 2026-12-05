@@ -13,7 +13,9 @@ import { loadConfig } from "./config.js";
 import type { AuthProvider } from "./client/auth.js";
 import { TokenAuthProvider, SessionAuthProvider } from "./client/auth.js";
 import { AnnouncekitClient } from "./client/announcekitClient.js";
-import { buildServer, TOOL_COUNT } from "./server.js";
+import { buildServer, connectServer } from "./server.js";
+import { allowedTools, fetchAccess } from "./core/toolAccess.js";
+import { allTools } from "./tools/index.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -28,12 +30,18 @@ async function main(): Promise<void> {
       });
 
   const client = new AnnouncekitClient({ graphqlUrl: config.graphqlUrl, auth, clientLabel: "announcekit-mcp-stdio" });
-  const server = buildServer({ client });
+  // The tools this credential may use, read once at startup. Any failure lists
+  // them all, as before: the tools then report the problem when called.
+  const summary = await fetchAccess(client).then(
+    (access) => access.summary,
+    () => null
+  );
+  const server = buildServer({ client }, summary);
 
-  await server.connect(new StdioServerTransport());
+  await connectServer(server, new StdioServerTransport(), summary);
 
   // STDOUT is the protocol channel — logs go to STDERR.
-  console.error(`[announcekit-mcp] ready (stdio). ${TOOL_COUNT} tools registered. API: ${config.graphqlUrl}`);
+  console.error(`[announcekit-mcp] ready (stdio). ${allowedTools(allTools, summary).length} tools registered. API: ${config.graphqlUrl}`);
 }
 
 main().catch((err) => {

@@ -17,6 +17,8 @@
  *   - an unset value can come back as the literal string "null".
  */
 
+import type { AnnouncekitClient } from "../client/announcekitClient.js";
+
 /** Reserved segmentation attribute holding the viewer's widget id. */
 const WIDGET_FIELD = "$widget";
 
@@ -92,6 +94,28 @@ export function inspectFilter(filter: unknown): { widget_ids: string[]; has_othe
 
   walk(filter);
   return { widget_ids: widgetIds, has_other_rules: hasOther };
+}
+
+/**
+ * The project's widgets, to name them in a targeting summary. Only asked when a
+ * post carries targeting. Reading widgets needs the Workspace setup permission:
+ * without it (or on any error) the summary shows widget ids instead of names.
+ */
+export async function widgetNames(
+  client: AnnouncekitClient,
+  project_id: string,
+  rawFilters: unknown[]
+): Promise<Array<{ id: string; name: string }>> {
+  if (!rawFilters.some((raw) => parseFilter(raw) !== null)) return [];
+  try {
+    const data = await client.graphql<{ widgets: Array<{ id: string; name: string }> }>(
+      `query WidgetNames($project_id: ID!) { widgets(project_id: $project_id) { id name } }`,
+      { project_id }
+    );
+    return data.widgets;
+  } catch {
+    return [];
+  }
 }
 
 /**

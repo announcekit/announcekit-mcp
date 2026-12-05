@@ -4,8 +4,7 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { summarizeTargeting } from "./widgetTargeting.js";
-import { ApiError, RateLimitError } from "../core/errors.js";
+import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 import { boostersOf, draftSummary } from "./publishSummary.js";
 
 interface PostResult {
@@ -70,20 +69,8 @@ export default defineTool({
        }`,
       { project_id, post_id },
     );
-    // Its own request: widgets need Workspace setup, and a refused field fails the whole document.
-    const widgets = await client
-      .graphql<{ widgets: Array<{ id: string; name: string }> }>(
-        `query GetPostWidgets($project_id: ID!) { widgets(project_id: $project_id) { id name } }`,
-        { project_id },
-      )
-      .then(
-        (d) => d.widgets,
-        (e) => {
-          if (e instanceof ApiError && !(e instanceof RateLimitError)) return [];
-          throw e;
-        },
-      );
     const { segment_filters, image, flags, is_pushed, ...p } = data.post;
+    const widgets = await widgetNames(client, project_id, [segment_filters]);
     return {
       ...p,
       email_subscribers: is_pushed,
