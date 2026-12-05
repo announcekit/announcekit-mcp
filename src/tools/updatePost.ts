@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { fetchPost, preservedVars, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
+import { fetchPostTexts, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
 import { resolveTargetingInput } from "./widgetTargeting.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
 
@@ -63,44 +63,45 @@ export default defineTool({
   handler: async (args, { client }) => {
     const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
     // Without a locale, text edits go to the default-language version.
-    const [post, defaultLocale] = await Promise.all([
-      fetchPost(client, args.project_id, args.post_id),
+    const localeId =
       editsText && !args.locale
-        ? client
+        ? await client
             .graphql<{ project: { locale: string } }>(
               `query ProjectLocale($project_id: ID!) { project(project_id: $project_id) { locale } }`,
               { project_id: args.project_id },
             )
             .then((d) => d.project.locale)
-        : undefined,
-    ]);
+        : args.locale;
+    // A content needs both title and body: read the stored one only when the caller changes just one of them.
+    const current =
+      editsText && (args.title === undefined || args.body === undefined)
+        ? (await fetchPostTexts(client, args.project_id, args.post_id)).find((c) => c.locale_id === localeId)
+        : undefined;
+    if (editsText && !current && (args.title === undefined || args.body === undefined)) {
+      throw new Error(`Post has no '${localeId}' content yet — provide both title and body to create it.`);
+    }
+
     // The cover before the body images: it blocks the save, so nothing else is copied when it fails.
     const image_id =
       args.cover_image_url !== undefined ? await resolveCover(client, args.project_id, args.cover_image_url) : undefined;
-    const vars: Record<string, unknown> & { contents: Array<Record<string, unknown>> } = {
+    // Partial save: only what is set here changes; other languages, the summary, boosters, labels,
+    // targeting, dates and the draft state stay as stored.
+    const vars: Record<string, unknown> = {
       project_id: args.project_id,
-      ...preservedVars(post),
+      post_id: args.post_id,
+      partial: true,
     };
 
     let images: Awaited<ReturnType<typeof copyBodyImages>> | undefined;
     if (editsText) {
-      const localeId = args.locale ?? defaultLocale;
-      const current = post.contents.find((c) => c.locale_id === localeId);
-      if (!current && (args.title === undefined || args.body === undefined)) {
-        throw new Error(
-          `Post has no '${localeId}' content yet — provide both title and body to create it.`,
-        );
-      }
       if (args.body !== undefined) images = await copyBodyImages(client, args.project_id, [args.body]);
-      const merged = {
-        locale_id: localeId,
-        title: args.title ?? current!.title,
-        body: images?.bodies[0] ?? current!.body,
-        summary: args.summary ?? current?.summary ?? undefined,
-      };
       vars.contents = [
-        ...vars.contents.filter((c) => c.locale_id !== localeId),
-        merged,
+        {
+          locale_id: localeId,
+          title: args.title ?? current!.title,
+          body: images?.bodies[0] ?? current!.body,
+          ...(args.summary !== undefined ? { summary: args.summary } : {}),
+        },
       ];
     }
 

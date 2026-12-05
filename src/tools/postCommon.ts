@@ -1,87 +1,40 @@
 /**
  * Shared helpers for tools that update an existing post via savePost.
  *
- * savePost upserts the provided fields, but `contents` is required — so any
- * update must send the post's content back. We fetch the current post first and
- * preserve everything the caller didn't explicitly change.
+ * Updates use savePost's partial mode: only the variables that are sent change.
+ * Languages, a language's summary, boosters, labels, targeting and the cover
+ * that are left out are kept as stored, so the tools never read and resend the
+ * whole post (which overwrote dashboard edits made in between).
  *
- * `flags` has to be sent back explicitly: the API rebuilds a post's booster
- * flags from what the request carries, so omitting the field clears the
- * pop-up/notification/bar boosters configured on that post.
- *
- * `image_id` (the cover) is the opposite: leave the variable out and the API
- * keeps the stored cover; set it only when the cover changes (null removes it).
+ * `image_id` (the cover): leave the variable out to keep the stored cover; set it
+ * only when the cover changes (null removes it).
  */
 
 import type { AnnouncekitClient } from "../client/announcekitClient.js";
 
-export interface ExistingPost {
-  id: string;
-  is_draft: boolean;
-  is_pinned: boolean;
-  visible_at: string;
-  expire_at: string | null;
-  status: string | null;
-  flags: string[];
-  /** Audience rule as a JSON string; an unset value can arrive as "null". */
-  segment_filters: string | null;
-  labels: Array<{ label: { id: string } }>;
-  contents: Array<{ locale_id: string; title: string; body: string; summary: string | null }>;
-}
-
-export async function fetchPost(
+/** The stored text of each language, for an edit that changes only the title or only the body. */
+export async function fetchPostTexts(
   client: AnnouncekitClient,
   project_id: string,
   post_id: string,
-): Promise<ExistingPost> {
-  const data = await client.graphql<{ post: ExistingPost }>(
-    `query GetPostForUpdate($project_id: ID!, $post_id: ID!) {
+): Promise<Array<{ locale_id: string; title: string; body: string }>> {
+  const data = await client.graphql<{ post: { contents: Array<{ locale_id: string; title: string; body: string }> } }>(
+    `query GetPostTexts($project_id: ID!, $post_id: ID!) {
        post(project_id: $project_id, post_id: $post_id) {
-         id
-         is_draft
-         is_pinned
-         visible_at
-         expire_at
-         status
-         flags
-         segment_filters
-         labels { label { id } }
-         contents { locale_id title body summary }
+         contents { locale_id title body }
        }
      }`,
     { project_id, post_id },
   );
-  return data.post;
-}
-
-/** savePost variables that keep the post exactly as it is. */
-export function preservedVars(p: ExistingPost) {
-  return {
-    post_id: p.id,
-    contents: p.contents.map((c) => ({
-      locale_id: c.locale_id,
-      title: c.title,
-      body: c.body,
-      summary: c.summary ?? undefined,
-    })),
-    is_draft: p.is_draft,
-    is_pinned: p.is_pinned,
-    visible_at: p.visible_at,
-    expire_at: p.expire_at ?? undefined,
-    labels: p.labels.map((l) => l.label.id),
-    // Send the current flags back, or the post loses its configured boosters.
-    flags: p.flags ?? [],
-    // Omitted when the post has no targeting, so we never write a value the
-    // post did not already have.
-    segment_filters: p.segment_filters ?? undefined,
-  };
+  return data.post.contents;
 }
 
 export const SAVE_POST_MUTATION = `
   mutation SavePost(
     $project_id: ID!
     $post_id: ID
-    $contents: [PostContentInput!]!
+    $partial: Boolean
+    $contents: [PostContentInput!]
     $is_draft: Boolean
     $is_pinned: Boolean
     $visible_at: Date
@@ -94,6 +47,7 @@ export const SAVE_POST_MUTATION = `
     savePost(
       project_id: $project_id
       post_id: $post_id
+      partial: $partial
       contents: $contents
       is_draft: $is_draft
       is_pinned: $is_pinned
