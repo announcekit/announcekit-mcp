@@ -13,7 +13,7 @@ import { resolveTargetingInput } from "./widgetTargeting.js";
 import { assertDefaultLocale, fetchProjectLocales, matchEnabledLocale } from "./projectLocales.js";
 import { ValidationError } from "../core/errors.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
-import type { SavePostResult } from "./postCommon.js";
+import { SAVE_POST_FIELDS, type SavePostResult } from "./postCommon.js";
 import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
 
 export default defineTool({
@@ -140,15 +140,7 @@ export default defineTool({
            segment_filters: $segment_filters
            image_id: $image_id
          ) {
-           id
-           status
-           is_draft
-           is_pushed
-           is_pinned
-           visible_at
-           expire_at
-           flags
-           edit_url
+           ${SAVE_POST_FIELDS}
          }
        }`,
       {

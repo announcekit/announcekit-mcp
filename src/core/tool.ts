@@ -43,8 +43,10 @@ export interface ToolDefinition<Shape extends ZodRawShape = ZodRawShape> {
    *  - openWorldHint: true if the effect can be seen or received outside the
    *    workspace's team (public changelog or widget, public feedback/roadmap
    *    pages, an email).
+   *  - idempotentHint (optional): true if repeating the call with the same
+   *    arguments has no further effect.
    */
-  annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint?: boolean; openWorldHint: boolean };
   /** The actual work. Receives validated arguments and the context. */
   handler: (args: z.infer<z.ZodObject<Shape>>, ctx: ToolContext) => Promise<ToolResult>;
 }

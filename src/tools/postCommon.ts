@@ -29,6 +29,9 @@ export async function fetchPostTexts(
   return data.post.contents;
 }
 
+/** What every savePost call reads back (create, update, duplicate, publish). */
+export const SAVE_POST_FIELDS = "id status is_draft is_pushed is_pinned is_archived visible_at expire_at flags edit_url";
+
 export const SAVE_POST_MUTATION = `
   mutation SavePost(
     $project_id: ID!
@@ -60,15 +63,7 @@ export const SAVE_POST_MUTATION = `
       segment_filters: $segment_filters
       image_id: $image_id
     ) {
-      id
-      status
-      is_draft
-      is_pushed
-      is_pinned
-      visible_at
-      expire_at
-      flags
-      edit_url
+      ${SAVE_POST_FIELDS}
     }
   }`;
 
@@ -79,9 +74,37 @@ export interface SavePostResult {
     is_draft: boolean;
     is_pushed: boolean;
     is_pinned: boolean;
+    is_archived: boolean | null;
     visible_at: string;
     expire_at: string | null;
     flags: string[];
     edit_url: string;
   };
+}
+
+type ArchivedPost = { id: string; type: string | null; status: string | null; is_archived: boolean | null; edit_url: string };
+
+/**
+ * Archives or unarchives one post with the dashboard's bulk action. Returns true when it changed the post, false
+ * when the API skipped it (already in that state, or a kind that cannot be archived).
+ */
+export async function archiveAction(
+  client: AnnouncekitClient,
+  project_id: string,
+  post_id: string,
+  action: "archive" | "unarchive",
+): Promise<{ changed: boolean; post: ArchivedPost }> {
+  const data = await client.graphql<{ bulkUpdatePosts: { done: number; skipped: number } }>(
+    `mutation ArchivePost($project_id: ID!, $post_ids: [ID!]!, $action: String!) {
+       bulkUpdatePosts(project_id: $project_id, post_ids: $post_ids, action: $action) { done skipped }
+     }`,
+    { project_id, post_ids: [post_id], action },
+  );
+  const read = await client.graphql<{ post: ArchivedPost }>(
+    `query ArchivedPost($project_id: ID!, $post_id: ID!) {
+       post(project_id: $project_id, post_id: $post_id) { id type status is_archived edit_url }
+     }`,
+    { project_id, post_id },
+  );
+  return { changed: data.bulkUpdatePosts.done > 0, post: read.post };
 }
