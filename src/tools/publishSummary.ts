@@ -216,7 +216,13 @@ export function buildSummary(c: PublishContext, s: SummaryInput) {
   if (sent) email = { on: false, note: "Already sent on an earlier publish; it is not sent again." };
   else if (sends) {
     email = { on: true, reaches: count(reach), subscribers_total: count(total) };
-    if (typeof reach !== "number") warnings.push("The subscriber count did not finish in time; how many get the email is unknown.");
+    // Without People data access the app gives the total only for a targeted post.
+    if (typeof reach !== "number")
+      warnings.push(
+        typeof total === "number" && segmented(p)
+          ? "How many of the subscribers the post's targeting keeps is unknown: the count did not finish in time, or this connection has no People data access."
+          : "The subscriber count did not finish in time; how many get the email is unknown."
+      );
     if (segmented(p)) warnings.push("The post's targeting also narrows who gets the email.");
     const left = c.project.email_quota?.remaining;
     if (typeof left === "number") {
