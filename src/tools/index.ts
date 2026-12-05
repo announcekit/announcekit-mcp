@@ -11,8 +11,9 @@
 
 import type { AnyToolDefinition } from "../core/tool.js";
 
-// projects & labels
+// projects, workspace facts & labels
 import listProjects from "./listProjects.js";
+import getWorkspace from "./getWorkspace.js";
 import listLabels from "./listLabels.js";
 import saveLabel from "./saveLabel.js";
 
@@ -59,8 +60,9 @@ import createRoadmapItem from "./createRoadmapItem.js";
 import createRoadmapStatus from "./createRoadmapStatus.js";
 
 export const allTools: AnyToolDefinition[] = [
-  // projects & labels
+  // projects, workspace facts & labels
   listProjects,
+  getWorkspace,
   listLabels,
   saveLabel,
   // widgets

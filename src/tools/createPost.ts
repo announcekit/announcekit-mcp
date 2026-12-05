@@ -92,7 +92,7 @@ export default defineTool({
     type: z
       .enum(["post", "notification", "nps"])
       .optional()
-      .describe("Post kind: 'post' (default, changelog), 'notification' (in-app), or 'nps' (NPS survey). nps/notification may require a paid plan."),
+      .describe("Post kind: 'post' (default, changelog), 'notification' (in-app), or 'nps' (NPS survey). Whether the workspace has in-app notifications or NPS: get_workspace products."),
   },
   handler: async (args, { client }) => {
     const { project_id, title, body, summary, locale, is_draft, labels, visible_at, type } = args;
