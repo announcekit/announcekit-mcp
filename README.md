@@ -14,7 +14,8 @@ It runs two ways:
   AnnounceKit and approve, or pass a token as a header.
 
 This server is **read + create/update only**. It exposes **no delete
-operations**; those stay dashboard-only by design.
+operations**; those stay dashboard-only by design. A post can be archived
+instead (`archive_post`) and brought back as a draft (`unarchive_post`).
 
 ---
 
@@ -27,7 +28,7 @@ carry a scope:
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
 | `read`  | queries only (the 17 read tools)                  |
-| `write` | read + create/update (all 30 tools, no deletes)   |
+| `write` | read + create/update (all 33 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -90,7 +91,7 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (30)
+## Tools (33)
 
 **Read (17):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
 `list_posts`, `get_post`, `list_post_templates`, `get_post_stats`,
@@ -98,9 +99,9 @@ See [.env.example](.env.example).
 `list_segments`, `list_external_users`, `list_feeds`, `list_feature_requests`,
 `list_roadmap`
 
-**Write / create / update (13):** `save_label`, `create_post`, `update_post`,
+**Write / create / update (16):** `save_label`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
-`save_post_template`, `create_feature_request`, `comment_feature_request`,
+`duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`, `create_feature_request`, `comment_feature_request`,
 `reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
 
 The tool list depends on the connection: a tool is listed only when the token

@@ -39,6 +39,10 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   create_post: { needs: [write("posts")] },
   update_post: { needs: [write("posts")] },
   update_post_locale: { needs: [write("posts")] },
+  duplicate_post: { needs: [write("posts")] },
+  // A live or scheduled post also needs Publish & send; the API refuses that per call.
+  archive_post: { needs: [write("posts")] },
+  unarchive_post: { needs: [write("posts")] },
   prepare_image_upload: { needs: [write("posts")] },
   publish_post: { needs: [write("posts"), write("publish")] },
   schedule_post: { needs: [write("posts"), write("publish")] },

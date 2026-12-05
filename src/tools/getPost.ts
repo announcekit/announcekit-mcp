@@ -14,6 +14,7 @@ interface PostResult {
     is_draft: boolean;
     is_pinned: boolean;
     is_pushed: boolean;
+    is_archived: boolean | null;
     flags: string[];
     created_at: string;
     visible_at: string;
@@ -55,6 +56,7 @@ export default defineTool({
            is_draft
            is_pinned
            is_pushed
+           is_archived
            flags
            created_at
            visible_at
