@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
+import { boostersOf, draftSummary } from "./publishSummary.js";
 
 interface PostResult {
   post: {
@@ -12,6 +13,8 @@ interface PostResult {
     status: string | null;
     is_draft: boolean;
     is_pinned: boolean;
+    is_pushed: boolean;
+    flags: string[];
     created_at: string;
     visible_at: string;
     expire_at: string | null;
@@ -36,7 +39,8 @@ export default defineTool({
   description:
     "Reads a single post in full detail: status, dates, labels, which widgets it " +
     "is limited to, the cover image, the title/body for every locale, and edit_url " +
-    "(the post's editor in the dashboard). Use before editing, translating, or reviewing a post.",
+    "(the post's editor in the dashboard), its email switch and boosters. For a draft, publish_summary says " +
+    "what publishing it with its stored options would do. Use before editing, translating, or reviewing a post.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
@@ -50,6 +54,8 @@ export default defineTool({
            status
            is_draft
            is_pinned
+           is_pushed
+           flags
            created_at
            visible_at
            expire_at
@@ -63,13 +69,16 @@ export default defineTool({
        }`,
       { project_id, post_id },
     );
-    const { segment_filters, image, ...p } = data.post;
+    const { segment_filters, image, flags, is_pushed, ...p } = data.post;
     const widgets = await widgetNames(client, project_id, [segment_filters]);
     return {
       ...p,
+      email_subscribers: is_pushed,
+      boosters: boostersOf(flags),
       ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
       targeting: summarizeTargeting(segment_filters, widgets),
+      ...(p.is_draft ? { publish_summary: await draftSummary(client, project_id, post_id) } : {}),
     };
   },
 });

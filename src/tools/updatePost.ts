@@ -8,15 +8,16 @@ import { defineTool } from "../core/tool.js";
 import { fetchPostTexts, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
 import { resolveTargetingInput } from "./widgetTargeting.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
+import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
 
 export default defineTool({
   name: "update_post",
   title: "Update Post",
   description:
     "Edits an existing post (draft or live). Pass only what you want to change: " +
-    "title/body/summary (for one locale), labels, visibility or expiry dates, or " +
-    "pinned state, or which widgets it is limited to. Everything else is " +
-    "preserved. Does NOT publish a draft — use publish_post for that. " +
+    "title/body/summary (for one locale), labels, visibility or expiry dates, " +
+    "pin, boosters, or which widgets it is limited to. Everything else is " +
+    "preserved. Does NOT publish a draft or email subscribers — use publish_post for that. " +
     imagesHelp(true),
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
@@ -34,8 +35,8 @@ export default defineTool({
       .describe("Locale to apply title/body/summary to. Defaults to the project's default locale."),
     labels: z.array(z.string()).optional().describe("Replace labels with these label IDs"),
     visible_at: z.string().optional().describe("New visibility date (ISO or YYYY-MM-DD)"),
-    expire_at: z.string().optional().describe("New expiry date (ISO or YYYY-MM-DD)"),
-    is_pinned: z.boolean().optional().describe("Pin/unpin the post"),
+    ...optionInputs,
+    is_pinned: z.boolean().optional().describe("Same as pin (kept for older clients); pin wins when both are given."),
     cover_image_url: z
       .string()
       .optional()
@@ -61,6 +62,7 @@ export default defineTool({
       ),
   },
   handler: async (args, { client }) => {
+    checkDate(args.expire_at, "expire_at");
     const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
     // Without a locale, text edits go to the default-language version.
     const localeId =
@@ -108,14 +110,23 @@ export default defineTool({
     if (args.labels !== undefined) vars.labels = args.labels;
     if (args.visible_at !== undefined) vars.visible_at = args.visible_at;
     if (args.expire_at !== undefined) vars.expire_at = args.expire_at;
-    if (args.is_pinned !== undefined) vars.is_pinned = args.is_pinned;
+    const pin = args.pin ?? args.is_pinned;
+    if (pin !== undefined) vars.is_pinned = pin;
+    // Sending flags replaces them all: keep the stored ones that are not boosters.
+    if (args.boosters !== undefined) {
+      const stored = await client.graphql<{ post: { flags: string[] } }>(
+        `query GetPostFlags($project_id: ID!, $post_id: ID!) { post(project_id: $project_id, post_id: $post_id) { flags } }`,
+        { project_id: args.project_id, post_id: args.post_id },
+      );
+      vars.flags = withBoosters(stored.post.flags, args.boosters);
+    }
     if (image_id !== undefined) vars.image_id = image_id;
 
     const targeting = resolveTargetingInput(args);
     if (targeting !== undefined) vars.segment_filters = targeting;
 
     const data = await client.graphql<SavePostResult>(SAVE_POST_MUTATION, vars);
-    const { edit_url, ...saved } = data.savePost;
+    const { edit_url, ...saved } = postResult(data.savePost);
     const notCopied = images?.images_not_copied ?? [];
     return {
       updated: true,

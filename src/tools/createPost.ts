@@ -13,16 +13,8 @@ import { resolveTargetingInput } from "./widgetTargeting.js";
 import { assertDefaultLocale, fetchProjectLocales, matchEnabledLocale } from "./projectLocales.js";
 import { ValidationError } from "../core/errors.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
-
-interface SavePostResult {
-  savePost: {
-    id: string;
-    status: string | null;
-    is_draft: boolean;
-    visible_at: string;
-    edit_url: string;
-  };
-}
+import type { SavePostResult } from "./postCommon.js";
+import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
 
 export default defineTool({
   name: "create_post",
@@ -32,9 +24,9 @@ export default defineTool({
     "a DRAFT so the user can review and publish it from the Announcekit UI. " +
     "title/body/summary are the project's default-language version (see " +
     "default_locale in list_projects); pass other languages in translations. " +
-    "Supports labels, scheduling via visible_at, and limiting the post to specific " +
+    "Supports labels, scheduling via visible_at, pin, expiry, boosters, and limiting the post to specific " +
     "widgets. Only set is_draft=false to publish immediately when the user " +
-    "explicitly asks to. " +
+    "explicitly asks to; it never emails subscribers (use publish_post or schedule_post for that). " +
     imagesHelp(true),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
@@ -93,10 +85,12 @@ export default defineTool({
       .enum(["post", "notification", "nps"])
       .optional()
       .describe("Post kind: 'post' (default, changelog), 'notification' (in-app), or 'nps' (NPS survey). Whether the workspace has in-app notifications or NPS: get_workspace products."),
+    ...optionInputs,
   },
   handler: async (args, { client }) => {
     const { project_id, title, body, summary, locale, is_draft, labels, visible_at, type } = args;
     const draft = is_draft ?? true; // default: safe draft
+    checkDate(args.expire_at, "expire_at");
 
     // The API requires a version in the project's default locale (exact id) and
     // accepts locales the project has not enabled, so check both here.
@@ -124,8 +118,11 @@ export default defineTool({
          $project_id: ID!
          $contents: [PostContentInput!]!
          $is_draft: Boolean
+         $is_pinned: Boolean
          $labels: [ID!]
          $visible_at: Date
+         $expire_at: Date
+         $flags: [String!]
          $type: String
          $segment_filters: JSONObject
          $image_id: ID
@@ -134,8 +131,11 @@ export default defineTool({
            project_id: $project_id
            contents: $contents
            is_draft: $is_draft
+           is_pinned: $is_pinned
            labels: $labels
            visible_at: $visible_at
+           expire_at: $expire_at
+           flags: $flags
            type: $type
            segment_filters: $segment_filters
            image_id: $image_id
@@ -143,7 +143,11 @@ export default defineTool({
            id
            status
            is_draft
+           is_pushed
+           is_pinned
            visible_at
+           expire_at
+           flags
            edit_url
          }
        }`,
@@ -156,10 +160,13 @@ export default defineTool({
         type,
         segment_filters: resolveTargetingInput(args),
         image_id,
+        is_pinned: args.pin,
+        expire_at: args.expire_at ?? undefined,
+        flags: args.boosters ? withBoosters([], args.boosters) : undefined,
       }
     );
 
-    const { edit_url, ...post } = data.savePost;
+    const { edit_url, ...post } = postResult(data.savePost);
     return {
       created: true,
       post,
