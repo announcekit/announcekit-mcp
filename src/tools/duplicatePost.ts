@@ -100,7 +100,11 @@ export default defineTool({
         })),
         labels: source.labels.map((l) => l.label.id),
         flags: withBoosters(source.flags, []),
-        segment_filters: typeof source.segment_filters === "string" ? JSON.parse(source.segment_filters) : source.segment_filters,
+        // The API takes targeting as a JSON string (see widgetTargeting.ts); pass it on as read.
+        segment_filters:
+          source.segment_filters == null || typeof source.segment_filters === "string"
+            ? source.segment_filters
+            : JSON.stringify(source.segment_filters),
         external_url: source.external_url,
         is_feedback_disabled: source.is_feedback_disabled,
         kb_article_ids: source.kb_articles.map((a) => a.id),
