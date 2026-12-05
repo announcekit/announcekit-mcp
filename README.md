@@ -9,8 +9,9 @@ It runs two ways:
 
 - **Local (stdio):** run it on your machine with your own token — great for a
   personal setup in Claude Desktop / Cursor / Claude Code.
-- **Hosted (HTTP):** point your client at our hosted endpoint and pass your token
-  as a header — nothing to install.
+- **Hosted (HTTP):** nothing to install. In Claude, connect AnnounceKit from the
+  connector directory; other clients add our hosted endpoint. You log in to
+  AnnounceKit and approve, or pass a token as a header.
 
 This server is **read + create/update only**. It exposes **no delete
 operations**; those stay dashboard-only by design.
@@ -35,8 +36,21 @@ project, the token stops working — recreate it to replace.
 
 ## Use it hosted (no install)
 
-Point your client at the hosted endpoint and pass your token as a Bearer header.
-For Claude Code:
+### Claude (claude.ai and the desktop app)
+
+Open **Settings → Connectors**, find **AnnounceKit**, click **Connect**, then log
+in to AnnounceKit and approve.
+
+### Other clients (custom connector)
+
+For clients without a directory entry (or if AnnounceKit is not listed for you),
+add `https://mcp.announcekit.app/mcp` as a custom connector / remote MCP server.
+The client sends you to AnnounceKit to log in and approve; no token to copy.
+
+### With a token
+
+A client that expects a token instead of the login flow passes it as a Bearer
+header. For Claude Code:
 
 ```bash
 claude mcp add --transport http announcekit https://mcp.announcekit.app/mcp \
@@ -93,6 +107,31 @@ A `read` token exposes the 17 read tools; a `write` token exposes all 30.
 
 Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
 `openWorldHint` in its own file (`annotations`).
+
+**Publish options:** `publish_post` and `schedule_post` take `email_subscribers`,
+`pin`, `expire_at` (null removes it) and `boosters` (`bar`, `modal`, `popup`: the
+dashboard's Bar, Modal and Pop-up; an empty list removes them). `create_post` and
+`update_post` take `pin`, `expire_at` and `boosters`; email is set only on publish
+and schedule. All times are UTC. `publish_post` on a post that is already live
+keeps its date and applies only the options passed.
+
+**What will happen:** `publish_post` and `schedule_post` with `dry_run: true` save
+nothing and answer a summary: when the post goes live, the channels it reaches
+(widget, changelog page, email, boosters), how many subscribers the email reaches
+and the workspace total, the email allowance, pin, expiry, languages and plain
+warnings. Every real publish and schedule answers the same summary, and `get_post`
+gives it for a draft. `published` / `scheduled` say what happened after the save,
+not what was asked.
+
+### Publishing with email
+
+An email cannot be taken back. The tools never send one that the call did not ask
+for: if the post's email switch is already on (set in the dashboard) and the call
+leaves `email_subscribers` out, nothing is saved and the answer says how many
+subscribers it would reach. Pass `true` to send it, or `false` to publish without
+it (the switch is turned off). Before sending, run `dry_run`, tell the person the
+number, and send only after they agree. A post that was already emailed is not
+emailed again.
 
 **Images in posts:** an `<img>` with a public URL in a post body, and
 `cover_image_url`, are copied into AnnounceKit when the post is saved. A file on
