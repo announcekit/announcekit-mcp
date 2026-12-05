@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { fetchPost, preservedVars, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
+import { SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
 
 export default defineTool({
   name: "publish_post",
@@ -19,10 +19,11 @@ export default defineTool({
     post_id: z.string().describe("The post ID to publish"),
   },
   handler: async ({ project_id, post_id }, { client }) => {
-    const post = await fetchPost(client, project_id, post_id);
+    // Partial save: only the publish state changes; contents, labels, boosters and targeting stay as stored.
     const vars = {
       project_id,
-      ...preservedVars(post),
+      post_id,
+      partial: true,
       is_draft: false,
       // A draft's visible_at may be in the past or future; "publish now" means now.
       visible_at: new Date().toISOString(),

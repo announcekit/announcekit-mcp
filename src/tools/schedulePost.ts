@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { fetchPost, preservedVars, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
+import { SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
 
 export default defineTool({
   name: "schedule_post",
@@ -27,10 +27,11 @@ export default defineTool({
       throw new Error("visible_at must be in the future — use publish_post to go live now.");
     }
 
-    const post = await fetchPost(client, project_id, post_id);
+    // Partial save: only the publish state changes; contents, labels, boosters and targeting stay as stored.
     const vars = {
       project_id,
-      ...preservedVars(post),
+      post_id,
+      partial: true,
       is_draft: false,
       visible_at: when.toISOString(),
     };
