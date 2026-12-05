@@ -4,10 +4,9 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { summarizeTargeting } from "./widgetTargeting.js";
+import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 
 interface PostResult {
-  widgets: Array<{ id: string; name: string }>;
   post: {
     id: string;
     status: string | null;
@@ -61,16 +60,16 @@ export default defineTool({
            labels { label { id name } }
            contents { locale_id title body summary url }
          }
-         widgets(project_id: $project_id) { id name }
        }`,
       { project_id, post_id },
     );
     const { segment_filters, image, ...p } = data.post;
+    const widgets = await widgetNames(client, project_id, [segment_filters]);
     return {
       ...p,
       ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
-      targeting: summarizeTargeting(segment_filters, data.widgets),
+      targeting: summarizeTargeting(segment_filters, widgets),
     };
   },
 });

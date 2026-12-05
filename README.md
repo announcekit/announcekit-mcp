@@ -89,7 +89,12 @@ See [.env.example](.env.example).
 `save_post_template`, `create_feature_request`, `comment_feature_request`,
 `reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
 
-A `read` token exposes the 17 read tools; a `write` token exposes all 30.
+The tool list depends on the connection: a tool is listed only when the token
+or connected app has the permissions it needs in at least one of its
+workspaces, and, for feature request, roadmap and NPS tools, one of them has
+that product. A `read` token lists the 17 read tools at most. A tool that is
+not listed answers with the permission it needs. A permission change shows at
+the client's next tool list (hosted server: within a minute; local: after a restart).
 
 Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
 `openWorldHint` in its own file (`annotations`).

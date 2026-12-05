@@ -5,10 +5,9 @@
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
-import { summarizeTargeting } from "./widgetTargeting.js";
+import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 
 interface PostsResult {
-  widgets: Array<{ id: string; name: string }>;
   posts: {
     count: number;
     page: number;
@@ -55,15 +54,15 @@ export default defineTool({
              defaultContent { title }
            }
          }
-         widgets(project_id: $project_id) { id name }
        }`,
       { project_id, page, query, postStatus }
     );
+    const widgets = await widgetNames(client, project_id, data.posts.list.map((post) => post.segment_filters));
     return {
       ...data.posts,
       list: data.posts.list.map(({ segment_filters, ...post }) => ({
         ...post,
-        targeting: summarizeTargeting(segment_filters, data.widgets),
+        targeting: summarizeTargeting(segment_filters, widgets),
       })),
     };
   },
