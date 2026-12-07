@@ -99,6 +99,13 @@ See [.env.example](.env.example).
 `list_segments`, `list_external_users`, `list_feeds`, `list_feature_requests`,
 `list_roadmap`
 
+Lists take filters so a report is one call, not a page crawl: `list_activities`
+takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
+`list_feedback` takes `since` / `until` and `limit`; `list_external_users` takes
+`seen_since`, `created_since` and `limit`; `list_posts` takes `status` and
+`label_ids`. Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive;
+`limit` is 1-50 (default 20). Paged results carry `page`, `pages` and `has_more`.
+
 **Write / create / update (16):** `save_label`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`, `create_feature_request`, `comment_feature_request`,

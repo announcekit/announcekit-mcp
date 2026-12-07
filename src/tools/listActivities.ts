@@ -1,10 +1,31 @@
 /**
  * list_activities — Lists recent activity events (views, clicks, feedback, votes)
- * for a project or a single post.
+ * for a project or a single post, optionally by date range, type or person.
  */
 
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
+import { ValidationError } from "../core/errors.js";
+import { dateRange, dayInput, hasMore, limitInput } from "./listCommon.js";
+
+// The activity types the app's `type` argument accepts.
+const ACTIVITY_TYPES = [
+  "new-feedback",
+  "new-reaction",
+  "new-subscription",
+  "new-unsubscription",
+  "new-slack-subscription",
+  "new-slack-unsubscription",
+  "open-widget",
+  "mail-read",
+  "mail-link-click",
+  "mail-bounce",
+  "view-feed",
+  "new-feature-request",
+  "new-feature-request-comment",
+  "new-feature-request-upvote",
+  "new-feature-request-downvote",
+] as const;
 
 interface Result {
   activities: {
@@ -25,24 +46,51 @@ export default defineTool({
   name: "list_activities",
   title: "List Activities",
   description:
-    "Lists recent activity events (views, clicks, feedback, votes) for a project, " +
-    "optionally filtered to a single post. Shows who did what and when.",
+    "Lists activity events (views, clicks, feedback, votes, subscriptions, emails) for a project, newest first, " +
+    "optionally for one post, one person, chosen types or a date range. For 'what happened since X' pass " +
+    "`since` (and `limit: 50`) instead of paging through everything. pages and count are lower bounds; " +
+    "has_more says whether another page follows.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     post_id: z.string().optional().describe("Limit to one post (optional)"),
     page: z.number().int().min(0).optional().describe("Page number, starting at 0"),
+    limit: limitInput,
+    types: z.array(z.enum(ACTIVITY_TYPES)).optional().describe("Only these activity types (optional)"),
+    since: dayInput("Only activities on or after this day (optional)."),
+    until: dayInput("Only activities on or before this day, inclusive (optional, default today)."),
+    person_id: z.string().optional().describe("Only this person's activities: the external user id (optional)"),
+    search: z
+      .string()
+      .optional()
+      .describe("Search post / request titles, feedback text, person name or email. Needs `types`."),
   },
-  handler: async ({ project_id, post_id, page }, { client }) => {
+  handler: async ({ project_id, post_id, page, limit, types, since, until, person_id, search }, { client }) => {
+    const date_range = dateRange(since, until);
+    const type = types && types.length > 0 ? types : undefined;
+    if (search && search.trim() && !type) {
+      throw new ValidationError("search needs `types`: pass the activity types to search in.");
+    }
     const data = await client.graphql<Result>(
-      `query ListActivities($project_id:ID!,$post_id:ID,$page:Int){
-         activities(project_id:$project_id,post_id:$post_id,page:$page){
+      `query ListActivities($project_id:ID!,$post_id:ID,$page:Int,$itemsPerPage:Int,$type:[String!],
+                            $date_range:DateRange,$external_user_id:ID,$search:String){
+         activities(project_id:$project_id,post_id:$post_id,page:$page,itemsPerPage:$itemsPerPage,type:$type,
+                    date_range:$date_range,external_user_id:$external_user_id,search:$search){
            page pages count
            items { id type created_at post_id external_user { name email } }
          }
        }`,
-      { project_id, post_id, page },
+      {
+        project_id,
+        post_id,
+        page,
+        itemsPerPage: limit ?? 20,
+        type,
+        date_range,
+        external_user_id: person_id,
+        search,
+      },
     );
-    return data.activities;
+    return { ...data.activities, has_more: hasMore(data.activities.page, data.activities.pages) };
   },
 });
