@@ -77,7 +77,9 @@ const RANK: Record<string, number> = { none: 0, read: 1, write: 2 };
  * when it can. Null too when the summary is unknown or the tool is not ours.
  */
 export function hiddenReason(tool: string, summary: AccessSummary | null): string | null {
-  const rule = TOOL_NEEDS[tool];
+  // Own keys only: the name comes from the request, and "constructor" or
+  // "__proto__" would otherwise find an inherited value.
+  const rule = Object.hasOwn(TOOL_NEEDS, tool) ? TOOL_NEEDS[tool] : undefined;
   if (!summary || !rule) return null;
 
   const missing = rule.needs.filter(([key, level]) => {

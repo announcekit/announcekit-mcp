@@ -7,7 +7,7 @@
  * For the hosted/multi-tenant variant see http.ts.
  */
 
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { loadConfig } from "./config.js";
 import type { AuthProvider } from "./client/auth.js";

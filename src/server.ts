@@ -7,8 +7,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { McpServer, type Transport } from "@modelcontextprotocol/server";
 
 import type { ToolContext } from "./core/tool.js";
 import { registerTools } from "./core/registry.js";
@@ -48,18 +47,54 @@ const INSTRUCTIONS = [
   "and drop the picture into the editor, and give them that link.",
 ].join(" ");
 
-/** Registers the tools this connection may use: all of them when its access summary is unknown (ANN-2176). */
-export function buildServer(ctx: ToolContext, summary: AccessSummary | null = null): McpServer {
-  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
-  registerTools(server, allowedTools(allTools, summary), ctx);
+/** A call to one of our tools that this connection does not list, and why (ANN-2176). */
+export interface HiddenCall {
+  name: string;
+  reason: string;
+}
+
+/** The hidden call in a request body: a single tools/call naming a tool this connection may not use. */
+export function hiddenCall(body: unknown, summary: AccessSummary | null): HiddenCall | null {
+  const call = body as { method?: unknown; params?: { name?: unknown } } | null;
+  if (call?.method !== "tools/call" || typeof call.params?.name !== "string") return null;
+  const reason = hiddenReason(call.params.name, summary);
+  return reason === null ? null : { name: call.params.name, reason };
+}
+
+/**
+ * Registers the tools this connection may use: all of them when its access
+ * summary is unknown (ANN-2176). `era` is the protocol the instance serves:
+ * 2026-07-28 ("modern") clients are told the lists never change, since the
+ * server keeps no connection to notify over; 2025-era ones get the answer
+ * they always had. With `hidden`, the instance serves that one call only and
+ * answers it with the missing permission or product, where the SDK would
+ * answer "Tool ... not found".
+ */
+export function buildServer(
+  ctx: ToolContext,
+  summary: AccessSummary | null = null,
+  era: "legacy" | "modern" = "legacy",
+  hidden: HiddenCall | null = null
+): McpServer {
+  const server = new McpServer(SERVER_INFO, {
+    instructions: INSTRUCTIONS,
+    // 2026-07-28 only: the list depends on the token, and a token's access is cached as long.
+    cacheHints: { "tools/list": { ttlMs: 60_000, cacheScope: "private" } },
+    ...(era === "modern" && { capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } } }),
+  });
+  if (hidden) {
+    server.registerTool(hidden.name, {}, () => ({ content: [{ type: "text", text: hidden.reason }], isError: true }));
+  } else {
+    registerTools(server, allowedTools(allTools, summary), ctx);
+  }
   registerPrompts(server);
   return server;
 }
 
 /**
- * Connects the server to its transport. A call to one of our tools that this
- * connection does not list is answered with the missing permission or product,
- * where the SDK would answer "Tool ... not found".
+ * Connects the server to its transport (stdio entry). A call to one of our
+ * tools that this connection does not list is answered with the missing
+ * permission or product, where the SDK would answer "Tool ... not found".
  */
 export async function connectServer(server: McpServer, transport: Transport, summary: AccessSummary | null): Promise<void> {
   await server.connect(transport);
