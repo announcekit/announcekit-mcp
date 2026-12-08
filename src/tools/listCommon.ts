@@ -1,10 +1,11 @@
 /**
  * listCommon.ts — Shared inputs for the list tools: whole-day UTC dates, a page
- * size, and the paging block every list returns.
+ * size, and the paging block every list returns. Also the analytics tools'
+ * range (13 months back at most) and their "not available right now" sentence.
  */
 
 import { z } from "zod";
-import { ValidationError } from "../core/errors.js";
+import { ApiError, ValidationError } from "../core/errors.js";
 
 const DAY = 86_400_000;
 // Lower bound of a range given only `until`: before any AnnounceKit data.
@@ -58,4 +59,41 @@ export function daysAgo(day: string): string {
 
 export function hasMore(page: number, pages: number): boolean {
   return page + 1 < pages;
+}
+
+/** Days back the analytics service keeps (13 months), as the dashboard counts them. */
+export const ANALYTICS_KEPT_DAYS = 395;
+export const ANALYTICS_UNAVAILABLE = "These numbers are not available right now; try again in a few minutes.";
+
+function shiftDay(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+}
+
+/**
+ * since/until for an analytics read (end_date inclusive). A missing `until` is
+ * today, a missing `since` covers `defaultDays` days up to `until`; a range
+ * reaching before what the analytics service keeps is refused.
+ */
+export function analyticsRange(since: string | undefined, until: string | undefined, defaultDays: number) {
+  const earliest = shiftDay(todayUtc(), -ANALYTICS_KEPT_DAYS);
+  const end = until !== undefined ? parseDay(until, "until") : todayUtc();
+  const fallback = shiftDay(end, 1 - defaultDays);
+  const start = since !== undefined ? parseDay(since, "since") : fallback < earliest ? earliest : fallback;
+  if (start < earliest || end < earliest) {
+    throw new ValidationError(`Analytics keeps 13 months: give dates on or after ${earliest} (YYYY-MM-DD).`);
+  }
+  if (start > end) {
+    throw new ValidationError(`since (${start}) is after until (${end}); give dates as YYYY-MM-DD with since on or before until.`);
+  }
+  return { start_date: start, end_date: end };
+}
+
+/** The app's answer when the analytics service failed: "Unable to generate report…". */
+export function isAnalyticsFailure(err: unknown): boolean {
+  return err instanceof ApiError && err.message.includes("Unable to generate report");
+}
+
+/** That failure as one plain sentence; any other error as it is. */
+export function analyticsError(err: unknown): unknown {
+  return isAnalyticsFailure(err) ? new ApiError(ANALYTICS_UNAVAILABLE) : err;
 }

@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 17 read tools)                  |
-| `write` | read + create/update (all 33 tools, no deletes)   |
+| `read`  | queries only (the 20 read tools)                  |
+| `write` | read + create/update (all 36 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,20 +91,29 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (33)
+## Tools (36)
 
-**Read (17):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
-`list_posts`, `get_post`, `list_post_templates`, `get_post_stats`,
-`get_post_status_summary`, `list_feedback`, `list_activities`, `get_nps`,
-`list_segments`, `list_external_users`, `list_feeds`, `list_feature_requests`,
-`list_roadmap`
+**Read (20):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+`list_posts`, `get_post`, `list_post_templates`, `get_post_stats`, `get_overview`,
+`get_post_performance`, `get_post_status_summary`, `list_feedback`,
+`list_activities`, `list_opens`, `get_nps`, `list_segments`, `list_external_users`,
+`list_feeds`, `list_feature_requests`, `list_roadmap`
 
 Lists take filters so a report is one call, not a page crawl: `list_activities`
 takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
 `list_feedback` takes `since` / `until` and `limit`; `list_external_users` takes
 `seen_since`, `created_since` and `limit`; `list_posts` takes `status` and
-`label_ids`. Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive;
-`limit` is 1-50 (default 20). Paged results carry `page`, `pages` and `has_more`.
+`label_ids`; `list_opens` (who opened the widget or visited the portal, signed-in
+people, 13 months back) takes `since` / `until`, `types`, `person_id` and `search`.
+Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive; `limit` is 1-50
+(default 20). Paged results carry `page`, `pages` and `has_more`;
+`list_feature_requests` returns 20 requests a page.
+
+**Analytics:** `get_overview` returns the dashboard's Overview page for 7, 30 or 90
+days (`daily: true` adds per-day rows); `get_post_performance` returns one post's
+all-time channel numbers, email detail, and views by source and reactions for a
+range. Both read the app's cached Overview and post queries. A null number is not
+known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
 **Write / create / update (16):** `save_label`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
@@ -114,7 +123,7 @@ takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
 workspaces, and, for feature request, roadmap and NPS tools, one of them has
-that product. A `read` token lists the 17 read tools at most. A tool that is
+that product. A `read` token lists the 20 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
 
