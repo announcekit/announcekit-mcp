@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 22 read tools)                  |
-| `write` | read + create/update (all 39 tools, no deletes)   |
+| `read`  | queries only (the 23 read tools)                  |
+| `write` | read + create/update (all 42 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,18 +91,20 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (39)
+## Tools (42)
 
-**Read (22):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+**Read (23):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
 `get_widget`, `get_portal`, `list_posts`, `get_post`, `list_post_templates`,
 `get_post_stats`, `get_overview`, `get_post_performance`, `get_post_status_summary`,
 `list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_segments`,
-`list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
+`list_external_users`, `get_external_user`, `list_feeds`, `list_feature_requests`,
+`list_roadmap`
 
 Lists take filters so a report is one call, not a page crawl: `list_activities`
 takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
 `list_feedback` takes `since` / `until` and `limit`; `list_external_users` takes
-`seen_since`, `created_since` and `limit`; `list_posts` takes `status` and
+`search`, `segment`, `where`, `seen_since`, `created_since` and `limit` (see
+[Audience filters](#audience-filters)); `list_posts` takes `status` and
 `label_ids`; `list_opens` (who opened the widget or visited the portal, signed-in
 people, 13 months back) takes `since` / `until`, `types`, `person_id` and `search`.
 Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive; `limit` is 1-50
@@ -115,15 +117,16 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (17):** `save_label`, `update_widget`, `create_post`, `update_post`,
+**Write / create / update (19):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`, `create_feature_request`, `comment_feature_request`,
-`reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
+`reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`,
+`import_external_users`, `save_segment`
 
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
 workspaces, and, for feature request, roadmap and NPS tools, one of them has
-that product. A `read` token lists the 22 read tools at most. A tool that is
+that product. A `read` token lists the 23 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
 
@@ -170,6 +173,51 @@ subscribers it would reach. Pass `true` to send it, or `false` to publish withou
 it (the switch is turned off). Before sending, run `dry_run`, tell the person the
 number, and send only after they agree. A post that was already emailed is not
 emailed again.
+
+### Audience filters
+
+`list_external_users` filters combine, and every one must hold:
+
+- `search`: text matched against name, email and user id (the dashboard's
+  Audience search box).
+- `segment`: a saved segment's title from `list_segments`.
+- `where`: conditions `{field, operator, value}`. Operators: `equals`,
+  `not equals`, `contains`, `not contains`, `starts with`, `ends with`,
+  `is set`, `is not set`, `greater`, `lesser`. Fields are the `segment_fields`
+  of `list_segments` or the built-in `user_id`, `user_name`, `user_email`,
+  `seen_at`, `created_at`, `$country`, `$locale`, `$os`. For `seen_at` and
+  `created_at`, `greater` / `lesser` take a number of days.
+- `seen_since` / `created_since`: `YYYY-MM-DD`.
+
+`save_segment` takes the same conditions as `rules`, in an `all` (every item
+holds) or `any` (one holds) group, with at most one more level of groups.
+`list_segments` returns saved segments in that shape.
+
+```jsonc
+// People named or mailed "acme" seen this month
+{ "search": "acme", "seen_since": "2026-12-01" }
+// People in a saved segment on the pro plan
+{ "segment": "Beta testers", "where": [{ "field": "plan", "operator": "equals", "value": "pro" }] }
+// save_segment: pro or team plan, in Germany or Austria
+{ "title": "DACH paid", "rules": { "all": [
+  { "any": [{ "field": "plan", "operator": "equals", "value": "pro" },
+            { "field": "plan", "operator": "equals", "value": "team" }] },
+  { "any": [{ "field": "$country", "operator": "equals", "value": "DE" },
+            { "field": "$country", "operator": "equals", "value": "AT" }] }
+] } }
+```
+
+On very large audiences a filtered list and its total cover only people seen in
+the last 90 days (`limited_to_days`) and the total stops at a cap
+(`count_capped`). A search too broad for the audience answers that it timed out;
+add a filter or a date. A `total` of null was not counted, it is not 0.
+
+`import_external_users` adds or updates up to 100 people per call. A person's
+fields that are not sent are kept. `subscribe` is required: `true` subscribes
+everyone in the call to the workspace's emails, so the model asks first;
+`false` subscribes nobody. Every address is checked before anything is saved.
+`save_segment` refuses an existing title unless `overwrite: true`; changing a
+segment does not change posts already targeted with it.
 
 **Images in posts:** an `<img>` with a public URL in a post body, and
 `cover_image_url`, are copied into AnnounceKit when the post is saved. A file on
