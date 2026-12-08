@@ -51,6 +51,9 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   schedule_post: { needs: [write("posts"), write("publish")] },
   list_post_templates: { needs: [read("posts")] },
   save_post_template: { needs: [write("posts")] },
+  // A live or scheduled message also needs Publish & send; the API refuses that per call.
+  create_in_app_message: { needs: [write("posts")], product: "in_app" },
+  update_in_app_message: { needs: [write("posts")], product: "in_app" },
   get_nps: { needs: [read("posts")], product: "nps" },
   get_post_stats: { needs: [read("analytics")] },
   get_overview: { needs: [read("analytics")] },
@@ -71,6 +74,7 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
 };
 
 const PRODUCT_NAMES: Record<string, string> = {
+  in_app: "In-app Notifications",
   nps: "NPS surveys",
   feature_requests: "Feature Requests",
   roadmap: "Roadmap",

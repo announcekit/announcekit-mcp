@@ -35,6 +35,10 @@ import duplicatePost from "./duplicatePost.js";
 import archivePost from "./archivePost.js";
 import unarchivePost from "./unarchivePost.js";
 
+// in-app messages (drafts; going live is publish_post / schedule_post)
+import createInAppMessage from "./createInAppMessage.js";
+import updateInAppMessage from "./updateInAppMessage.js";
+
 // post templates
 import listPostTemplates from "./listPostTemplates.js";
 import savePostTemplate from "./savePostTemplate.js";
@@ -90,6 +94,9 @@ export const allTools: AnyToolDefinition[] = [
   archivePost,
   unarchivePost,
   prepareImageUpload,
+  // in-app messages
+  createInAppMessage,
+  updateInAppMessage,
   // templates
   listPostTemplates,
   savePostTemplate,

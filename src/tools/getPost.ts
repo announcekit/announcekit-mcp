@@ -6,12 +6,16 @@ import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 import { boostersOf, draftSummary } from "./publishSummary.js";
+import { inAppOutlook, kindOf, readSettings, settingsResult } from "./boosterPost.js";
+import { editUrlOf } from "./postCommon.js";
 
 interface PostResult {
   post: {
     id: string;
+    type: string | null;
     status: string | null;
     is_draft: boolean;
+    is_paused: boolean | null;
     is_pinned: boolean;
     is_pushed: boolean;
     is_archived: boolean | null;
@@ -41,7 +45,9 @@ export default defineTool({
     "Reads a single post in full detail: status, dates, labels, which widgets it " +
     "is limited to, the cover image, the title/body for every locale, and edit_url " +
     "(the post's editor in the dashboard), its email switch and boosters. For a draft, publish_summary says " +
-    "what publishing it with its stored options would do. Use before editing, translating, or reviewing a post.",
+    "what publishing it with its stored options would do. Use before editing, translating, or reviewing a post. " +
+    "type is post, notification (an in-app message: settings gives its kind, show and link, and a draft's in_app " +
+    "who sees it and what it replaces) or nps.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
@@ -52,8 +58,10 @@ export default defineTool({
       `query GetPost($project_id: ID!, $post_id: ID!) {
          post(project_id: $project_id, post_id: $post_id) {
            id
+           type
            status
            is_draft
+           is_paused
            is_pinned
            is_pushed
            is_archived
@@ -71,12 +79,26 @@ export default defineTool({
        }`,
       { project_id, post_id },
     );
-    const { segment_filters, image, flags, is_pushed, ...p } = data.post;
+    const { segment_filters, image, flags, is_pushed, is_paused, ...p } = data.post;
     const widgets = await widgetNames(client, project_id, [segment_filters]);
+    const kind = p.type === "notification" ? kindOf(flags) : null;
+    const inApp =
+      p.type === "notification"
+        ? {
+            settings:
+              settingsResult(kind, await readSettings(client, project_id, post_id)) ??
+              "No settings saved: it was made without the in-app editor. update_in_app_message saves the defaults.",
+            ...(p.is_draft && kind ? { in_app: await inAppOutlook(client, project_id, post_id, kind, segment_filters) } : {}),
+          }
+        : {};
     return {
       ...p,
+      type: p.type ?? "post",
+      edit_url: editUrlOf(p),
+      paused: !!is_paused,
       email_subscribers: is_pushed,
       boosters: boostersOf(flags),
+      ...inApp,
       ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
       targeting: summarizeTargeting(segment_filters, widgets),
