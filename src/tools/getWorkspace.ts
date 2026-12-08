@@ -71,7 +71,20 @@ interface SecondResult {
   feeds?: Array<{ name: string; url: string; is_private: boolean; is_disabled: boolean }>;
   getProjectDetails?: { url: string; description: string; user_persona: string };
   postTemplates?: Array<{ id: string; title: string }>;
+  emailConfig?: {
+    is_enabled: boolean | null;
+    sending_interval: string | null;
+    send_day: number | null;
+    include_labels: string[] | null;
+    filter_labels: string[] | null;
+    include_segmented_posts: boolean | null;
+    post_content_type: string | null;
+    last_send_date: string | null;
+  };
+  checkEmailDigest?: { id: string } | null;
 }
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const notAvailable = (reason: string) => ({ available: false, reason });
 
@@ -81,8 +94,8 @@ export default defineTool({
   description:
     "Returns what a workspace is and what this connection may do in it, in one call: name and " +
     "public changelog URLs, read-only state, default and enabled languages, plan capabilities, " +
-    "active products, this token's access, API and email limits, product details, labels and " +
-    "post template titles. Call it once after choosing the project and before writing or " +
+    "active products, this token's access, API and email limits, product details, labels, " +
+    "post template titles and, with Workspace setup read, the email digest settings (email_digest, read-only). Call it once after choosing the project and before writing or " +
     "publishing, and respect read_only, the enabled languages and the capabilities. A section " +
     "this token may not read comes back as { available: false, reason }. There is no tone " +
     "setting: for tone of voice, read two or three recent published posts with list_posts and " +
@@ -127,6 +140,8 @@ export default defineTool({
         "labels(project_id: $project_id) { id name color }",
         "feeds(project_id: $project_id) { name url is_private is_disabled }",
         "getProjectDetails(project_id: $project_id) { url description user_persona }",
+        "emailConfig(project_id: $project_id) { is_enabled sending_interval send_day include_labels filter_labels include_segmented_posts post_content_type last_send_date }",
+        "checkEmailDigest(project_id: $project_id) { id }",
       );
     }
     if (posts.canRead) fields.push("postTemplates(project_id: $project_id) { id title }");
@@ -239,9 +254,39 @@ export default defineTool({
         };
       }),
       labels: section(setup.canRead, setup.reason, second.labels, (labels) => labels),
+      // Only with Workspace setup read; otherwise no block at all.
+      ...(setup.canRead && secondError === undefined && second.emailConfig
+        ? { email_digest: emailDigest(second.emailConfig, second.checkEmailDigest ?? null, second.labels ?? []) }
+        : {}),
       post_templates: section(posts.canRead, posts.reason, second.postTemplates, (templates) =>
         templates.map((t) => ({ id: t.id, title: t.title })),
       ),
     };
   },
 });
+
+/** The email digest as the dashboard's Email settings show it. Label ids become names. */
+function emailDigest(
+  c: NonNullable<SecondResult["emailConfig"]>,
+  pending: { id: string } | null,
+  labels: Array<{ id: string; name: string }>,
+) {
+  const names = new Map(labels.map((l) => [String(l.id), l.name]));
+  const labelNames = (ids: string[] | null) => (ids ?? []).map((id) => names.get(String(id)) ?? String(id));
+  return {
+    enabled: !!c.is_enabled,
+    ...(c.is_enabled
+      ? {
+          interval: c.sending_interval,
+          send_day: c.send_day === null ? null : (WEEKDAYS[c.send_day] ?? c.send_day),
+          include_labels: labelNames(c.include_labels),
+          filter_labels: labelNames(c.filter_labels),
+          include_segmented_posts: !!c.include_segmented_posts,
+          post_content: c.post_content_type,
+          digest_pending: pending !== null,
+        }
+      : {}),
+    last_send_date: c.last_send_date,
+    note: "The email digest is changed in the dashboard (Settings, Email); this connection can only read it.",
+  };
+}

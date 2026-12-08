@@ -17,8 +17,10 @@ import getWorkspace from "./getWorkspace.js";
 import listLabels from "./listLabels.js";
 import saveLabel from "./saveLabel.js";
 
-// widgets (read-only; widgets are configured in the dashboard)
+// widgets (name, modern texts and colours are writable; the rest is dashboard-only)
 import listWidgets from "./listWidgets.js";
+import getWidget from "./getWidget.js";
+import updateWidget from "./updateWidget.js";
 
 // post lifecycle (no deletes)
 import listPosts from "./listPosts.js";
@@ -51,8 +53,9 @@ import getNps from "./getNps.js";
 import listSegments from "./listSegments.js";
 import listExternalUsers from "./listExternalUsers.js";
 
-// feeds
+// feeds / portals
 import listFeeds from "./listFeeds.js";
+import getPortal from "./getPortal.js";
 
 // feature requests (no deletes/merge)
 import listFeatureRequests from "./listFeatureRequests.js";
@@ -73,6 +76,8 @@ export const allTools: AnyToolDefinition[] = [
   saveLabel,
   // widgets
   listWidgets,
+  getWidget,
+  updateWidget,
   // post lifecycle
   listPosts,
   getPost,
@@ -102,6 +107,7 @@ export const allTools: AnyToolDefinition[] = [
   listExternalUsers,
   // feeds
   listFeeds,
+  getPortal,
   // feature requests
   listFeatureRequests,
   createFeatureRequest,

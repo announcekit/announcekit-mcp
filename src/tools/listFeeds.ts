@@ -22,7 +22,7 @@ export default defineTool({
   title: "List Feeds",
   description:
     "Lists the project's changelog feeds (the public pages where posts appear), " +
-    "including their URLs and visibility.",
+    "including their URLs and visibility. A feed is a portal: for one portal's full setup, call get_portal.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),

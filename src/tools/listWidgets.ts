@@ -22,7 +22,8 @@ export default defineTool({
   description:
     "Lists the widgets in a project (the in-app announcement widgets embedded in " +
     "a product). Use it to find a widget id before limiting a post to specific " +
-    "widgets via create_post/update_post, or to read back which widget a post targets.",
+    "widgets via create_post/update_post, or to read back which widget a post targets. " +
+    "For one widget's texts, colours and sections, call get_widget.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID (from list_projects)"),

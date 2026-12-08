@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 20 read tools)                  |
-| `write` | read + create/update (all 36 tools, no deletes)   |
+| `read`  | queries only (the 22 read tools)                  |
+| `write` | read + create/update (all 39 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,13 +91,13 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (36)
+## Tools (39)
 
-**Read (20):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
-`list_posts`, `get_post`, `list_post_templates`, `get_post_stats`, `get_overview`,
-`get_post_performance`, `get_post_status_summary`, `list_feedback`,
-`list_activities`, `list_opens`, `get_nps`, `list_segments`, `list_external_users`,
-`list_feeds`, `list_feature_requests`, `list_roadmap`
+**Read (22):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+`get_widget`, `get_portal`, `list_posts`, `get_post`, `list_post_templates`,
+`get_post_stats`, `get_overview`, `get_post_performance`, `get_post_status_summary`,
+`list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_segments`,
+`list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
 
 Lists take filters so a report is one call, not a page crawl: `list_activities`
 takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
@@ -115,7 +115,7 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (16):** `save_label`, `create_post`, `update_post`,
+**Write / create / update (17):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`, `create_feature_request`, `comment_feature_request`,
 `reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
@@ -123,9 +123,25 @@ known (never emailed, the channel does not apply, analytics did not answer), nev
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
 workspaces, and, for feature request, roadmap and NPS tools, one of them has
-that product. A `read` token lists the 20 read tools at most. A tool that is
+that product. A `read` token lists the 22 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
+
+**Widgets and portals:** `get_widget` returns a widget's setup as the dashboard
+shows it (texts, colours, landing page, tabs and sections; no raw options or
+custom CSS). `update_widget` changes a widget's `name`, and on a modern-layout
+widget its header `greeting`, `description` and palette `colors` (`primary`,
+`secondary`, `background`, `card_background`, `text`; hex). Only the keys sent
+change; every other option stays exactly as it was. Classic-layout texts and
+colours, and every other widget setting, stay in the dashboard. `get_portal`
+returns a portal's address, custom domain, website, colour, description, theme
+and privacy flags; it never returns the injected script, IP lists or sign-in
+secrets. Portal settings are changed in the dashboard.
+
+**Email digest:** with Workspace setup read, `get_workspace` includes
+`email_digest`: on or off, interval, send day, included and filtered labels,
+segmented posts, content, whether a digest is pending and the last send date.
+It is read-only; the digest is changed in the dashboard.
 
 Every tool declares the MCP hints `readOnlyHint`, `destructiveHint` and
 `openWorldHint` in its own file (`annotations`).
