@@ -38,8 +38,8 @@ export function registerTools(server: McpServer, tools: AnyToolDefinition[], ctx
         };
         try {
           const result = await tool.handler(args as never, ctx);
-          // If it's not plain text, render it as readable JSON.
-          const text = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+          // If it is not plain text, send compact JSON: indentation only costs tokens.
+          const text = typeof result === "string" ? result : JSON.stringify(result);
           console.error(JSON.stringify({
             ts: new Date().toISOString(), level: "info", tool: tool.name,
             ok: true, ms: Date.now() - start, args: argKeys, ...who,

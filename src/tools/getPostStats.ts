@@ -62,7 +62,10 @@ export default defineTool({
     project_id: z.string().describe("The project ID"),
     start_date: z.string().optional().describe("Start date YYYY-MM-DD (optional; defaults to 30 days ago)"),
     end_date: z.string().optional().describe("End date YYYY-MM-DD (optional; defaults to today)"),
-    post_id: z.number().int().optional().describe("Return only this post's stats (optional)"),
+    post_id: z
+      .union([z.string(), z.number().int()])
+      .optional()
+      .describe("Return only this post's stats (optional); text or number"),
   },
   handler: async ({ project_id, start_date, end_date, post_id }, { client }) => {
     const { start, end, note } = resolveRange(start_date, end_date);
@@ -115,7 +118,7 @@ export default defineTool({
     }));
 
     if (post_id !== undefined) {
-      posts = posts.filter((p) => p.post_id === String(post_id));
+      posts = posts.filter((p) => String(p.post_id) === String(post_id).trim());
     }
 
     return {
