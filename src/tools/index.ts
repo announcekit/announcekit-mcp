@@ -39,9 +39,12 @@ import savePostTemplate from "./savePostTemplate.js";
 
 // insight & stats
 import getPostStats from "./getPostStats.js";
+import getOverview from "./getOverview.js";
+import getPostPerformance from "./getPostPerformance.js";
 import getPostStatusSummary from "./getPostStatusSummary.js";
 import listFeedback from "./listFeedback.js";
 import listActivities from "./listActivities.js";
+import listOpens from "./listOpens.js";
 import getNps from "./getNps.js";
 
 // audience & targeting
@@ -87,9 +90,12 @@ export const allTools: AnyToolDefinition[] = [
   savePostTemplate,
   // insight
   getPostStats,
+  getOverview,
+  getPostPerformance,
   getPostStatusSummary,
   listFeedback,
   listActivities,
+  listOpens,
   getNps,
   // audience
   listSegments,

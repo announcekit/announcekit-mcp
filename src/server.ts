@@ -45,6 +45,9 @@ const INSTRUCTIONS = [
   "was added. Tell the user to give a public URL of it, to upload the file with",
   "prepare_image_upload, or to open the post's edit_url (in every post tool result)",
   "and drop the picture into the editor, and give them that link.",
+  "For numbers: get_overview gives the dashboard's Overview (7, 30 or 90 days),",
+  "get_post_performance one post in depth, list_opens who opened the widget or",
+  "visited the portal. A null number is not known; never report it as 0.",
 ].join(" ");
 
 /** A call to one of our tools that this connection does not list, and why (ANN-2176). */
