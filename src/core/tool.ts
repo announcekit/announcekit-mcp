@@ -10,8 +10,11 @@
  * string inside the handler. Misspell a field and TS will complain.
  */
 
-import type { z, ZodRawShape } from "zod";
+import type { z } from "zod";
 import type { AnnouncekitClient } from "../client/announcekitClient.js";
+
+/** A tool's parameters: field name → zod schema. */
+export type ZodRawShape = Record<string, z.ZodType>;
 
 /** Dependencies available to a tool. */
 export interface ToolContext {
@@ -20,7 +23,7 @@ export interface ToolContext {
    * Who is calling, added to each tool-call log line (hosted HTTP entry only).
    * Never put the token, argument values or emails here.
    */
-  log?: { user_id?: string; client?: string };
+  log?: { user_id?: string; client?: string; protocol?: string };
 }
 
 /** What a handler may return: plain text or an object that becomes JSON. */

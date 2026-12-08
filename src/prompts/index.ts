@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 
 const userMessage = (text: string) => ({
   messages: [{ role: "user" as const, content: { type: "text" as const, text } }],
@@ -20,7 +20,7 @@ export function registerPrompts(server: McpServer): void {
     {
       title: "Draft a release note",
       description: "Turn a description of recent changes into a draft AnnounceKit post.",
-      argsSchema: { changes: z.string().describe("What changed — features, fixes, improvements") },
+      argsSchema: z.object({ changes: z.string().describe("What changed — features, fixes, improvements") }),
     },
     ({ changes }) =>
       userMessage(

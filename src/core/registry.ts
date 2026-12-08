@@ -9,7 +9,8 @@
  * This keeps each tool file clean; it never has to know protocol details.
  */
 
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/server";
 
 import type { AnyToolDefinition, ToolContext } from "./tool.js";
 import { formatError } from "./errors.js";
@@ -21,7 +22,7 @@ export function registerTools(server: McpServer, tools: AnyToolDefinition[], ctx
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema,
+        inputSchema: z.object(tool.inputSchema),
         annotations: tool.annotations,
       },
       async (args: Record<string, unknown>) => {

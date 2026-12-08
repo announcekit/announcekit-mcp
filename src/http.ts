@@ -5,18 +5,26 @@
  * Runs as a long-lived service (e.g. mcp.announcekit.com). Unlike stdio, MANY
  * customers hit the same process, each authenticating with their OWN token via
  * the Authorization header. So auth + client are built PER REQUEST, and we run
- * statelessly: a fresh MCP server + transport per request.
+ * statelessly: a fresh MCP server per request. One endpoint serves both the
+ * 2026-07-28 protocol and 2025-era clients (initialize, then tools/list, ...).
  */
 
 import { createHash } from "node:crypto";
 import express from "express";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import {
+  type AuthInfo,
+  createMcpHandler,
+  MissingRequiredClientCapabilityError,
+  UnsupportedProtocolVersionError,
+} from "@modelcontextprotocol/server";
+import { toNodeHandler } from "@modelcontextprotocol/node";
 
 import { loadConfig } from "./config.js";
 import { AuthError, RateLimitError } from "./core/errors.js";
 import { TokenAuthProvider } from "./client/auth.js";
 import { AnnouncekitClient } from "./client/announcekitClient.js";
-import { buildServer, connectServer, TOOL_COUNT } from "./server.js";
+import { buildServer, type HiddenCall, hiddenCall, TOOL_COUNT } from "./server.js";
+import type { ToolContext } from "./core/tool.js";
 import { type AccessSummary, fetchAccess } from "./core/toolAccess.js";
 
 const config = loadConfig();
@@ -115,6 +123,43 @@ async function validateToken(client: AnnouncekitClient, token: string): Promise<
   return { userId, summary };
 }
 
+/** What the /mcp route hands the server factory for one request (in `authInfo.extra`). */
+interface RequestScope {
+  ctx: ToolContext;
+  summary: AccessSummary | null;
+  hidden: HiddenCall | null;
+}
+
+// The handler answers a failed request with a 500 itself and reports the error
+// only here. It also reports its answers to bad requests (wrong version,
+// headers or content type, missing client capability): those are expected and
+// not logged.
+function logRequestFailure(err: Error): void {
+  if (
+    err instanceof UnsupportedProtocolVersionError ||
+    err instanceof MissingRequiredClientCapabilityError ||
+    err.message.startsWith("Rejected inbound request") ||
+    err.message.startsWith("Unsupported Media Type")
+  ) {
+    return;
+  }
+  log("error", "mcp request failed", { error: err.message });
+}
+
+// Serves 2026-07-28 requests and, statelessly, 2025-era ones. The factory runs
+// for every request and builds a fresh server for the token checked in front
+// of it: a server is never shared between requests.
+const mcpHandler = toNodeHandler(
+  createMcpHandler(
+    ({ era, authInfo }) => {
+      const scope = authInfo?.extra?.scope as RequestScope;
+      return buildServer(scope.ctx, scope.summary, era, scope.hidden);
+    },
+    { onerror: logRequestFailure }
+  ),
+  { onerror: logRequestFailure }
+);
+
 app.post("/mcp", async (req, res) => {
   const token = bearer(req);
   if (!token) {
@@ -151,24 +196,23 @@ app.post("/mcp", async (req, res) => {
     }
     return;
   }
-  const server = buildServer(
-    {
-      client,
-      log: { user_id: access.userId, client: (req.get("user-agent") ?? "").slice(0, 80) || undefined },
-    },
-    access.summary
-  );
-  // Stateless mode: no session id, one server+transport per request.
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-
-  res.on("close", () => {
-    transport.close();
-    server.close();
-  });
-
+  // Everything from here runs inside the try: under Express 4 an error thrown
+  // in this async route would end the process instead of this one request.
   try {
-    await connectServer(server, transport, access.summary);
-    await transport.handleRequest(req, res, req.body);
+    const scope: RequestScope = {
+      ctx: {
+        client,
+        log: {
+          user_id: access.userId,
+          client: (req.get("user-agent") ?? "").slice(0, 80) || undefined,
+          protocol: (req.get("mcp-protocol-version") ?? "").slice(0, 32) || undefined,
+        },
+      },
+      summary: access.summary,
+      hidden: hiddenCall(req.body, access.summary),
+    };
+    const auth: AuthInfo = { token, clientId: "", scopes: [], extra: { scope } };
+    await mcpHandler(Object.assign(req, { auth }), res, req.body);
   } catch (err) {
     log("error", "mcp request failed", { error: err instanceof Error ? err.message : String(err) });
     if (!res.headersSent) rpcError(res, 500, -32603, "Internal error");
