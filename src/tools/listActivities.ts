@@ -46,7 +46,8 @@ export default defineTool({
   description:
     "Lists activity events (feedback, reactions, votes, feature requests, subscriptions, emails) for a project, " +
     "newest first, optionally for one post, one person, chosen types or a date range. Widget opens and portal " +
-    "views are not part of this list; view numbers come from get_post_stats. For 'what happened since X' pass " +
+    "views are not part of this list: for who opened the widget or visited the portal use list_opens; view " +
+    "numbers come from get_overview and get_post_stats. For 'what happened since X' pass " +
     "`since` (and `limit: 50`) instead of paging through everything. pages and count are lower bounds; " +
     "has_more says whether another page follows.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
