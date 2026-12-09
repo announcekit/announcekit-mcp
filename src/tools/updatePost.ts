@@ -9,12 +9,13 @@ import { fetchPostTexts, SAVE_POST_MUTATION, SavePostResult } from "./postCommon
 import { resolveTargetingInput } from "./widgetTargeting.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
 import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
+import { ValidationError } from "../core/errors.js";
 
 export default defineTool({
   name: "update_post",
   title: "Update Post",
   description:
-    "Edits an existing post (draft or live). Pass only what you want to change: " +
+    "Edits an existing changelog post (draft or live); in-app messages use update_in_app_message. Pass only what you want to change: " +
     "title/body/summary (for one locale), labels, visibility or expiry dates, " +
     "pin, boosters, or which widgets it is limited to. Everything else is " +
     "preserved. Does NOT publish a draft or email subscribers — use publish_post for that. " +
@@ -63,6 +64,17 @@ export default defineTool({
   },
   handler: async (args, { client }) => {
     checkDate(args.expire_at, "expire_at");
+    const stored = await client.graphql<{ post: { type: string | null; flags: string[] } }>(
+      `query GetPostKind($project_id: ID!, $post_id: ID!) { post(project_id: $project_id, post_id: $post_id) { type flags } }`,
+      { project_id: args.project_id, post_id: args.post_id },
+    );
+    // A save here could drop an in-app message's kind flag, so the widget stops showing it.
+    if (stored.post.type === "notification") {
+      throw new ValidationError(`Post ${args.post_id} is an in-app message: change it with update_in_app_message.`);
+    }
+    if (stored.post.type === "nps") {
+      throw new ValidationError(`Post ${args.post_id} is an NPS survey: change it in the AnnounceKit dashboard.`);
+    }
     const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
     // Without a locale, text edits go to the default-language version.
     const localeId =
@@ -113,13 +125,7 @@ export default defineTool({
     const pin = args.pin ?? args.is_pinned;
     if (pin !== undefined) vars.is_pinned = pin;
     // Sending flags replaces them all: keep the stored ones that are not boosters.
-    if (args.boosters !== undefined) {
-      const stored = await client.graphql<{ post: { flags: string[] } }>(
-        `query GetPostFlags($project_id: ID!, $post_id: ID!) { post(project_id: $project_id, post_id: $post_id) { flags } }`,
-        { project_id: args.project_id, post_id: args.post_id },
-      );
-      vars.flags = withBoosters(stored.post.flags, args.boosters);
-    }
+    if (args.boosters !== undefined) vars.flags = withBoosters(stored.post.flags, args.boosters);
     if (image_id !== undefined) vars.image_id = image_id;
 
     const targeting = resolveTargetingInput(args);

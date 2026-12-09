@@ -13,7 +13,9 @@ export default defineTool({
     "Schedules a post to become visible at a future date/time, in UTC (its status becomes Scheduled). Use " +
     "publish_post to go live immediately instead. Options: email_subscribers (sent when the post goes live), " +
     "pin, expire_at, boosters. dry_run: true saves nothing and answers what would happen. Before scheduling " +
-    "with email, run dry_run, tell the person how many subscribers it reaches, and send only after they agree.",
+    "with email, run dry_run, tell the person how many subscribers it reaches, and send only after they agree. " +
+    "An in-app message goes live unpaused and takes the place of the live one of its kind; before scheduling, run " +
+    "dry_run and tell the user who sees it and what it replaces (in_app).",
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),

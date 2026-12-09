@@ -12,7 +12,8 @@ import { z } from "zod";
 import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ApiError, RateLimitError, ValidationError } from "../core/errors.js";
 import { parseFilter } from "./widgetTargeting.js";
-import { SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
+import { editUrlOf, SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
+import { inAppOutlook, kindOf } from "./boosterPost.js";
 
 /** The dashboard's booster names. The stored flags are named differently: boost-overlay is the Modal, boost-modal the Pop-up. */
 const BOOSTERS = { bar: "boost-bar", modal: "boost-overlay", popup: "boost-modal" } as const;
@@ -55,7 +56,7 @@ export const publishInputs = {
 
 /** A saved post for the answer: boosters by name, not the raw flags. */
 export function postResult({ flags, ...post }: SavePostResult["savePost"]) {
-  return { ...post, boosters: boostersOf(flags) };
+  return { ...post, edit_url: editUrlOf(post), boosters: boostersOf(flags) };
 }
 
 export function boostersOf(flags: string[]): Booster[] {
@@ -266,7 +267,8 @@ export function buildSummary(c: PublishContext, s: SummaryInput) {
           : utc(s.goes_live),
     channels: {
       widget,
-      changelog_page: c.changelogOn === null ? unknownSetup : c.changelogOn ? "on" : "off",
+      changelog_page:
+        p.type === "notification" ? "not shown there (an in-app message)" : c.changelogOn === null ? unknownSetup : c.changelogOn ? "on" : "off",
       email: sends ? "on" : "off",
       boosters: s.boosters.map((b) => BOOSTER_LABEL[b]),
     },
@@ -294,9 +296,16 @@ export interface PublishArgs {
  */
 export async function runPublish(client: AnnouncekitClient, args: PublishArgs, when: string) {
   checkDate(args.expire_at, "expire_at");
-  const c = await readPublishContext(client, args.project_id, args.post_id, args.email_subscribers);
-  const p = c.post;
+  const read = await readPublishContext(client, args.project_id, args.post_id, args.email_subscribers);
+  const p = read.post;
+  if (args.boosters !== undefined && (p.type ?? "post") !== "post") {
+    throw new ValidationError("boosters apply to changelog posts only: an in-app message's kind is fixed when it is created.");
+  }
   const keepsDate = when === "now" && isLive(p);
+  // Going live lifts an in-app message's pause, as the editor's Resume does; the summary reads it unpaused.
+  const unpause = p.type === "notification" && (!!p.is_paused || !keepsDate);
+  const c = unpause ? { ...read, post: { ...p, is_paused: false } } : read;
+  const inApp = p.type === "notification" && !keepsDate ? await inAppBlock(client, args.project_id, p) : undefined;
   const key = when === "now" ? "published" : "scheduled";
   const plan: SummaryInput = {
     goes_live: keepsDate ? null : when,
@@ -306,7 +315,7 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
     boosters: args.boosters ?? boostersOf(p.flags),
   };
   const confirm = args.email_subscribers === undefined ? emailConfirmation(c) : null;
-  if (args.dry_run) return { dry_run: true, saved: false, summary: buildSummary(c, { ...plan, email_unconfirmed: !!confirm }) };
+  if (args.dry_run) return { dry_run: true, saved: false, summary: buildSummary(c, { ...plan, email_unconfirmed: !!confirm }), ...inApp };
   // Nothing is saved: the person has to say whether the email goes out.
   if (confirm) return { [key]: false, saved: false, message: confirm, summary: buildSummary(c, plan) };
 
@@ -320,15 +329,16 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
   if (args.pin !== undefined) vars.is_pinned = args.pin;
   if (args.expire_at !== undefined) vars.expire_at = args.expire_at;
   if (args.boosters !== undefined) vars.flags = withBoosters(p.flags, args.boosters);
+  if (unpause) vars.is_paused = false;
 
   if (keepsDate && Object.keys(vars).length === 3) {
-    return { published: true, already_published: true, message: "The post is already published; nothing was changed.", summary: buildSummary(c, plan) };
+    return { published: true, already_published: true, message: "The post is already published; nothing was changed.", summary: buildSummary(c, plan), ...inApp };
   }
   const saved = (await client.graphql<SavePostResult>(SAVE_POST_MUTATION, vars)).savePost;
   const kept = saved.is_draft;
   return {
     // What happened, not what was asked: a save can keep the post a draft.
-    [key]: !kept && !p.is_paused,
+    [key]: !kept && !saved.is_paused,
     ...(kept
       ? { message: "The post was kept as a draft; it is not published." }
       : keepsDate
@@ -336,19 +346,31 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
         : {}),
     ...(key === "scheduled" && !kept ? { goes_live_at: when } : {}),
     post: postResult(saved),
-    summary: buildSummary(c, {
+    summary: buildSummary({ ...c, post: { ...c.post, is_paused: saved.is_paused } }, {
       ...plan,
       pin: saved.is_pinned,
       expire_at: saved.expire_at,
       boosters: boostersOf(saved.flags),
       kept_as_draft: kept,
     }),
+    ...inApp,
   };
+}
+
+/** An in-app message: who sees it and what it takes the place of, read before the save (after it, it is the live one). */
+async function inAppBlock(client: AnnouncekitClient, project_id: string, p: PostFields) {
+  const kind = kindOf(p.flags);
+  if (!kind) {
+    return { in_app: { kind: null, warning: "This in-app message has no kind (banner, pop-up or modal): the widget does not show it." } };
+  }
+  return { in_app: { kind, ...(await inAppOutlook(client, project_id, p.id, kind, p.segment_filters)) } };
 }
 
 /** get_post: what publishing a draft with its stored options would do. */
 export async function draftSummary(client: AnnouncekitClient, project_id: string, post_id: string) {
-  const c = await readPublishContext(client, project_id, post_id);
+  const read = await readPublishContext(client, project_id, post_id);
+  // publish_post lifts an in-app message's pause.
+  const c = read.post.type === "notification" ? { ...read, post: { ...read.post, is_paused: false } } : read;
   const p = c.post;
   return buildSummary(c, {
     goes_live: "now",

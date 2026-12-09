@@ -18,7 +18,8 @@ export default defineTool({
     "subscribers the email reaches, warnings). Before publishing with email, run dry_run, tell the person the " +
     "number, and send only after they agree. Every publish answers the same summary; `published` says whether " +
     "the post is live after the save. On a post that is already live the date is kept and only the options " +
-    "passed are applied.",
+    "passed are applied. An in-app message (banner, pop-up, modal) goes live unpaused and takes the place of the " +
+    "live one of its kind; before publishing, run dry_run and tell the user who sees it and what it replaces (in_app).",
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),

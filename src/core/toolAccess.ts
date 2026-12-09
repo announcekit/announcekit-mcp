@@ -51,6 +51,9 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   schedule_post: { needs: [write("posts"), write("publish")] },
   list_post_templates: { needs: [read("posts")] },
   save_post_template: { needs: [write("posts")] },
+  // A live or scheduled message also needs Publish & send; the API refuses that per call.
+  create_in_app_message: { needs: [write("posts")], product: "in_app" },
+  update_in_app_message: { needs: [write("posts")], product: "in_app" },
   get_nps: { needs: [read("posts")], product: "nps" },
   get_post_stats: { needs: [read("analytics")] },
   get_overview: { needs: [read("analytics")] },
@@ -65,15 +68,19 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   import_external_users: { needs: [write("people")] },
   save_segment: { needs: [write("people")] },
   list_feature_requests: { needs: [read("feedback")], product: "feature_requests" },
+  get_feature_request: { needs: [read("feedback")], product: "feature_requests" },
   create_feature_request: { needs: [write("feedback")], product: "feature_requests" },
+  update_feature_request: { needs: [write("feedback")], product: "feature_requests" },
   comment_feature_request: { needs: [write("feedback")], product: "feature_requests" },
   reply_feature_request: { needs: [write("feedback"), write("publish")], product: "feature_requests" },
   list_roadmap: { needs: [read("feedback")], product: "roadmap" },
   create_roadmap_item: { needs: [write("feedback")], product: "roadmap" },
+  update_roadmap_item: { needs: [write("feedback")], product: "roadmap" },
   create_roadmap_status: { needs: [write("feedback")], product: "roadmap" },
 };
 
 const PRODUCT_NAMES: Record<string, string> = {
+  in_app: "In-app Notifications",
   nps: "NPS surveys",
   feature_requests: "Feature Requests",
   roadmap: "Roadmap",
