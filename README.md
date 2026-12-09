@@ -2,7 +2,8 @@
 
 Connect AI clients (Claude, ChatGPT, Cursor, …) to [AnnounceKit](https://announcekit.app)
 over the [Model Context Protocol](https://modelcontextprotocol.io). Manage posts,
-view stats, triage feedback and feature requests, work the roadmap — all through
+view stats, triage feedback and feature requests, work the roadmap, write and
+import Knowledge Base articles — all through
 AnnounceKit's GraphQL API, scoped to a single project by an access token.
 
 It runs two ways:
@@ -15,7 +16,8 @@ It runs two ways:
 
 This server is **read + create/update only**. It exposes **no delete
 operations**; those stay dashboard-only by design. A post can be archived
-instead (`archive_post`) and brought back as a draft (`unarchive_post`).
+instead (`archive_post`) and brought back as a draft (`unarchive_post`); a
+Knowledge Base article is archived with `update_article` (`archived: true`).
 
 ---
 
@@ -28,7 +30,7 @@ carry a scope:
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
 | `read`  | queries only (the 28 read tools)                  |
-| `write` | read + create/update (all 54 tools, no deletes)   |
+| `write` | read + create/update (all 59 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,14 +93,15 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (54)
+## Tools (59)
 
 **Read (28):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
 `get_widget`, `get_portal`, `list_posts`, `get_post`, `list_post_templates`,
 `get_post_stats`, `get_overview`, `get_post_performance`, `get_post_status_summary`,
 `list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_nps_answers`, `list_segments`,
 `list_external_users`, `get_external_user`, `list_feeds`, `list_feature_requests`,
-`get_feature_request`, `list_roadmap`
+`get_feature_request`, `list_roadmap`, `list_kb_folders`, `list_articles`,
+`get_article`
 
 Lists take filters so a report is one call, not a page crawl: `list_activities`
 takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
@@ -121,7 +124,7 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (26):** `save_label`, `update_widget`, `create_post`, `update_post`,
+**Write / create / update (31):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`,
 `create_in_app_message`, `update_in_app_message`, `create_nps_survey`,
@@ -129,7 +132,8 @@ known (never emailed, the channel does not apply, analytics did not answer), nev
 `update_feature_request`, `comment_feature_request`, `reply_feature_request`,
 `merge_feature_requests`, `create_roadmap_item`,
 `update_roadmap_item`, `create_roadmap_status`, `import_external_users`,
-`save_segment`
+`save_segment`, `save_kb_folder`, `create_article`, `update_article`,
+`publish_article`, `import_articles`
 
 **Feature requests and roadmap:** `get_feature_request` reads one request with
 every language, its labels, the roadmap item it is linked to, its comments
@@ -149,8 +153,8 @@ legacy `write` token.
 
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
-workspaces, and, for in-app message, feature request, roadmap and NPS tools, one
-of them has that product. A `read` token lists the 28 read tools at most. A tool that is
+workspaces, and, for in-app message, feature request, roadmap, NPS and
+Knowledge Base tools, one of them has that product. A `read` token lists the 28 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
 
@@ -214,6 +218,58 @@ NPS (on its plan or as an add-on) its surveys stay paused: `publish_post`,
 percentages) and, with `since` / `until`, the score per day, for one survey or
 all of them; with no answers it says so and gives no score. `list_nps_answers`
 lists the answers (score, reason, who, when), 10 a page.
+
+### Knowledge Base
+
+Listed only when a workspace the connection reaches has the Knowledge Base.
+
+| Tool              | What it does                                                              | Needs                          |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------ |
+| `list_kb_folders` | the folder tree: name, description, parent, number of articles            | Knowledge Base read            |
+| `list_articles`   | 20 a page, filters `folder_id` (`none`), `status`, `label_id`, `query`, `updated_since` / `updated_until`; no bodies | Knowledge Base read |
+| `get_article`     | one article in every language, status, folder, labels, slug, SEO, views, `url`, `edit_url` | Knowledge Base read |
+| `save_kb_folder`  | create, rename or move a folder (two levels at most)                      | Knowledge Base write           |
+| `create_article`  | a new draft in the default language                                       | Knowledge Base write           |
+| `update_article`  | changes only what is sent; `locale` writes another enabled language; `archived` | Knowledge Base write     |
+| `publish_article` | publishes a draft now, or schedules it with `publish_at`                  | Knowledge Base write + Publish & send |
+| `import_articles` | up to 25 articles in one call, with folders and images                    | Knowledge Base write (+ Publish & send for `publish: true`) |
+
+Articles are created as drafts; publishing (`publish_article`, or
+`import_articles` with `publish: true`) happens only when the user asks. There
+is no delete: `update_article` with `archived: true` takes an article off the
+portal and `archived: false` brings it back. Editing, archiving or unpublishing
+a live or scheduled article also needs Publish & send; the API refuses it
+otherwise and the tool passes its sentence on. Outside images in
+`create_article` and `update_article` bodies are copied as in posts (up to 10
+per call). `create_post` and `update_post` take `kb_article_ids` (replaces the
+post's linked articles; `[]` clears them; left out keeps them), and `get_post`
+returns the linked articles.
+
+#### Moving a help centre
+
+`import_articles` writes up to 25 articles per call in the workspace's default
+language. Each article has `title`, `body` (HTML) and optionally `summary`,
+`slug`, `folder_path`, `seo_title` and `seo_description`. The model:
+
+1. reads the old help centre with its own tools;
+2. sends batches of up to 25, one call at a time (a second import in the same
+   workspace is refused while one runs; a request is at most about 1 MB, so
+   long bodies mean fewer articles per call);
+3. gives every article its old slug: an article whose slug already exists is
+   not written again and answers `exists`, so a repeated batch writes nothing
+   twice (resend a batch whose call ended without a result);
+4. sets `folder_path` to the old category, then the old section; folders are
+   matched by name (case ignored) and created when missing;
+5. reads each result (`created`, `exists` or `failed` per article, in the order
+   sent) and tells the user which articles failed and which pictures were not
+   copied.
+
+Images in bodies (`<img>` with a public http(s) address) are copied into
+AnnounceKit by the API; a picture that cannot be fetched keeps its address and
+is named in that article's result. A workspace can import at most 500 articles
+and copy 1,500 images an hour. Articles are drafts unless `publish: true`;
+before that, the model tells the user how many articles go live and waits for
+a yes.
 
 ### Publishing with email
 

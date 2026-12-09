@@ -92,6 +92,7 @@ import saveKbFolder from "./saveKbFolder.js";
 import createArticle from "./createArticle.js";
 import updateArticle from "./updateArticle.js";
 import publishArticle from "./publishArticle.js";
+import importArticles from "./importArticles.js";
 
 export const allTools: AnyToolDefinition[] = [
   // projects, workspace facts & labels
@@ -164,4 +165,5 @@ export const allTools: AnyToolDefinition[] = [
   createArticle,
   updateArticle,
   publishArticle,
+  importArticles,
 ];

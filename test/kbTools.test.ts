@@ -6,6 +6,7 @@ import { kbStatus } from "../src/tools/kbCommon.js";
 import updateArticle from "../src/tools/updateArticle.js";
 import saveKbFolder from "../src/tools/saveKbFolder.js";
 import publishArticle from "../src/tools/publishArticle.js";
+import importArticles from "../src/tools/importArticles.js";
 
 const modernFeed = { url: "https://example.test/acme/", is_disabled: false, theme: { layout: { layout_mode: "modern" } } };
 
@@ -159,4 +160,57 @@ test("publish_article refuses a past time and publishes a draft now", async () =
   assert.equal(saves.length, 0);
   await publishArticle.handler({ project_id: "1", article_id: "7" }, { client });
   assert.deepEqual(saves[0], { project_id: "1", article_id: "7", partial: true, is_draft: false });
+});
+
+// import_articles: a fake client that records the import and answers a given result.
+function importClient(articles: unknown[]) {
+  const sent: Array<Record<string, unknown>> = [];
+  const client = {
+    async graphql(_query: string, vars: Record<string, unknown>) {
+      sent.push(vars);
+      return { importKnowledgeBaseArticles: { articles } };
+    },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { client: client as any, sent };
+}
+
+const ok = (id: string) => ({ status: "created", article_id: id, slug: `s-${id}`, error: null, images_copied: 0, images_not_copied: [] });
+
+test("import_articles sends the articles as given, drafts by default", async () => {
+  const { client, sent } = importClient([ok("1")]);
+  const articles = [{ title: "A", body: "<p>a</p>", slug: "a", folder_path: ["Billing", "Invoices"] }];
+  await importArticles.handler({ project_id: "1", articles }, { client });
+  assert.deepEqual(sent[0], { project_id: "1", articles, publish: false });
+});
+
+test("import_articles refuses 26 articles and an oversized batch without a request", async () => {
+  const { client, sent } = importClient([]);
+  const many = Array.from({ length: 26 }, (_, i) => ({ title: `T${i}`, body: "<p>x</p>" }));
+  await assert.rejects(importArticles.handler({ project_id: "1", articles: many }, { client }), /at most 25/);
+  const big = Array.from({ length: 3 }, () => ({ title: "T", body: "x".repeat(400_000) }));
+  await assert.rejects(importArticles.handler({ project_id: "1", articles: big }, { client }), /Send fewer articles/);
+  await assert.rejects(
+    importArticles.handler({ project_id: "1", articles: [{ title: "T", body: "<p>x</p>" }, { title: "Huge", body: "x".repeat(1_100_000) }] }, { client }),
+    /Article 2 alone/,
+  );
+  assert.equal(sent.length, 0);
+});
+
+test("import_articles counts the results and notes failures and pictures not copied", async () => {
+  const { client } = importClient([
+    { ...ok("1"), images_copied: 2, images_not_copied: [{ url: "https://old.example.test/a.png", reason: "Not reachable" }] },
+    { status: "exists", article_id: "9", slug: "b", error: null, images_copied: 0, images_not_copied: [] },
+    { status: "failed", article_id: null, slug: null, error: "An article needs a title or a body.", images_copied: 0, images_not_copied: [] },
+  ]);
+  const result = (await importArticles.handler(
+    { project_id: "1", articles: [{ title: "A", body: "a" }, { title: "B", body: "b" }, { title: "", body: "" }] },
+    { client },
+  )) as { created: number; exists: number; failed: number; articles: Array<Record<string, unknown>>; note: string };
+  assert.deepEqual([result.created, result.exists, result.failed], [1, 1, 1]);
+  assert.equal(result.articles[0].images_copied, 2);
+  assert.match(String(result.articles[1].edit_url), /\/dashboard\/knowledge-base\/9\/edit$/);
+  assert.deepEqual(result.articles[2], { position: 3, title: "", status: "failed", error: "An article needs a title or a body." });
+  assert.match(result.note, /1 article\(s\) failed/);
+  assert.match(result.note, /1 picture\(s\) were not copied/);
 });
