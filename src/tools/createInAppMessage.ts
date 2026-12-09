@@ -1,6 +1,6 @@
 /**
- * create_in_app_message — Creates an in-app message (banner, pop-up or modal) as a draft, the way the dashboard's
- * editor does: the post with its kind flag, then the settings row with the editor's default appearance.
+ * create_in_app_message — Creates an in-app message (banner or pop-up) as a draft, the way the dashboard's editor
+ * does: the post with its kind flag, then the settings row with the editor's default appearance.
  */
 
 import { z } from "zod";
@@ -18,16 +18,16 @@ export default defineTool({
   name: "create_in_app_message",
   title: "Create In-app Message",
   description:
-    "Creates an in-app message as a DRAFT: a banner (top bar), a pop-up or a modal shown by the widget. " +
+    "Creates an in-app message as a DRAFT: a banner (top bar) or a pop-up shown by the widget. " +
     "Appearance (colours, position, delays) gets the dashboard's defaults and is changed in the dashboard. " +
-    "Title limit: 120 characters for a banner or modal, 40 for a pop-up; a pop-up's or modal's text up to 400. " +
+    "Title limit: 120 characters for a banner, 40 for a pop-up; a pop-up's text up to 400. " +
     "The answer says who will see it and which live message of the same kind it will replace: one message per " +
     "kind shows at a time, the newest. Going live is a separate step (publish_post / schedule_post) taken only " +
     "when the user asks. Default language only. Needs the In-app Notifications product.",
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID (from list_projects)"),
-    kind: z.enum(KIND_NAMES).describe("banner (a bar at the top), popup (a small box in a corner) or modal (a centered window)"),
+    kind: z.enum(KIND_NAMES).describe("banner (a bar at the top) or popup (a small box in a corner)"),
     title: z.string().describe("The text people see first"),
     body: z.string().optional().describe("The message text, HTML supported. A banner shows only its title."),
     ...messageInputs,

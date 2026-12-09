@@ -13,7 +13,7 @@ import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ApiError, RateLimitError, ValidationError } from "../core/errors.js";
 import { parseFilter } from "./widgetTargeting.js";
 import { editUrlOf, SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
-import { inAppOutlook, kindOf } from "./boosterPost.js";
+import { inAppOutlook, kindOf, refuseModal } from "./boosterPost.js";
 
 /** The dashboard's booster names. The stored flags are named differently: boost-overlay is the Modal, boost-modal the Pop-up. */
 const BOOSTERS = { bar: "boost-bar", modal: "boost-overlay", popup: "boost-modal" } as const;
@@ -298,6 +298,7 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
   checkDate(args.expire_at, "expire_at");
   const read = await readPublishContext(client, args.project_id, args.post_id, args.email_subscribers);
   const p = read.post;
+  if (p.type === "notification") refuseModal(p.flags);
   if (args.boosters !== undefined && (p.type ?? "post") !== "post") {
     throw new ValidationError("boosters apply to changelog posts only: an in-app message's kind is fixed when it is created.");
   }
@@ -360,8 +361,9 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
 /** An in-app message: who sees it and what it takes the place of, read before the save (after it, it is the live one). */
 async function inAppBlock(client: AnnouncekitClient, project_id: string, p: PostFields) {
   const kind = kindOf(p.flags);
-  if (!kind) {
-    return { in_app: { kind: null, warning: "This in-app message has no kind (banner, pop-up or modal): the widget does not show it." } };
+  // A Modal is refused before this.
+  if (!kind || kind === "modal") {
+    return { in_app: { kind: null, warning: "This in-app message has no kind (banner or pop-up): the widget does not show it." } };
   }
   return { in_app: { kind, ...(await inAppOutlook(client, project_id, p.id, kind, p.segment_filters)) } };
 }
