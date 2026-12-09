@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { ValidationError } from "../core/errors.js";
 import { copyBodyImages, imagesHelp, imagesNote } from "./postImages.js";
+import { editUrlOf } from "./postCommon.js";
 
 interface UpdateLocaleResult {
   updatePostLocale: boolean;
@@ -15,7 +16,7 @@ interface UpdateLocaleResult {
 
 interface ProjectLocalesResult {
   project: { locales: Array<{ locale_id: string }> };
-  post: { edit_url: string };
+  post: { id: string; type: string | null; edit_url: string };
 }
 
 export default defineTool({
@@ -43,7 +44,7 @@ export default defineTool({
     const { project, post } = await client.graphql<ProjectLocalesResult>(
       `query ProjectLocales($project_id: ID!, $post_id: ID!) {
          project(project_id: $project_id) { locales { locale_id } }
-         post(project_id: $project_id, post_id: $post_id) { edit_url }
+         post(project_id: $project_id, post_id: $post_id) { id type edit_url }
        }`,
       { project_id, post_id },
     );
@@ -65,12 +66,13 @@ export default defineTool({
       { project_id, post_id, locale_id: matched, title, body: images.bodies[0] },
     );
     const notCopied = images.images_not_copied;
+    const edit_url = editUrlOf(post);
     return {
       updated: data.updatePostLocale,
       post_id,
       locale: matched,
-      edit_url: post.edit_url,
-      ...(notCopied.length ? { images_not_copied: notCopied, note: imagesNote(notCopied, post.edit_url) } : {}),
+      edit_url,
+      ...(notCopied.length ? { images_not_copied: notCopied, note: imagesNote(notCopied, edit_url) } : {}),
     };
   },
 });

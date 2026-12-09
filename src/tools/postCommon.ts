@@ -29,8 +29,17 @@ export async function fetchPostTexts(
   return data.post.contents;
 }
 
+/**
+ * The dashboard editor that opens this post. The API's edit_url is the changelog editor; an in-app message opens in
+ * the In-app Notifications editor instead (the classic dashboard opens that page's list).
+ */
+export function editUrlOf(post: { id: string; type?: string | null; edit_url: string }): string {
+  if (post.type !== "notification") return post.edit_url;
+  return `${post.edit_url.replace(/\/dashboard\/.*$/, "")}/dashboard/inappnotifications?notification=${post.id}`;
+}
+
 /** What every savePost call reads back (create, update, duplicate, publish). */
-export const SAVE_POST_FIELDS = "id status is_draft is_pushed is_pinned is_archived visible_at expire_at flags edit_url";
+export const SAVE_POST_FIELDS = "id type status is_draft is_paused is_pushed is_pinned is_archived visible_at expire_at flags edit_url";
 
 export const SAVE_POST_MUTATION = `
   mutation SavePost(
@@ -47,6 +56,8 @@ export const SAVE_POST_MUTATION = `
     $flags: [String!]
     $segment_filters: JSONObject
     $image_id: ID
+    $type: String
+    $is_paused: Boolean
   ) {
     savePost(
       project_id: $project_id
@@ -62,6 +73,8 @@ export const SAVE_POST_MUTATION = `
       flags: $flags
       segment_filters: $segment_filters
       image_id: $image_id
+      type: $type
+      is_paused: $is_paused
     ) {
       ${SAVE_POST_FIELDS}
     }
@@ -70,8 +83,10 @@ export const SAVE_POST_MUTATION = `
 export interface SavePostResult {
   savePost: {
     id: string;
+    type: string | null;
     status: string | null;
     is_draft: boolean;
+    is_paused: boolean | null;
     is_pushed: boolean;
     is_pinned: boolean;
     is_archived: boolean | null;
@@ -106,5 +121,5 @@ export async function archiveAction(
      }`,
     { project_id, post_id },
   );
-  return { changed: data.bulkUpdatePosts.done > 0, post: read.post };
+  return { changed: data.bulkUpdatePosts.done > 0, post: { ...read.post, edit_url: editUrlOf(read.post) } };
 }

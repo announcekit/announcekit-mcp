@@ -84,11 +84,18 @@ export default defineTool({
     type: z
       .enum(["post", "notification", "nps"])
       .optional()
-      .describe("Post kind: 'post' (default, changelog), 'notification' (in-app), or 'nps' (NPS survey). Whether the workspace has in-app notifications or NPS: get_workspace products."),
+      .describe("Only 'post' (a changelog post, the default). In-app messages: create_in_app_message. NPS surveys are made in the dashboard."),
     ...optionInputs,
   },
   handler: async (args, { client }) => {
     const { project_id, title, body, summary, locale, is_draft, labels, visible_at, type } = args;
+    // A post of these types needs a kind flag and a settings row, or the widget never shows it.
+    if (type === "notification") {
+      throw new ValidationError("create_post makes changelog posts only. Create an in-app message with create_in_app_message.");
+    }
+    if (type === "nps") {
+      throw new ValidationError("create_post makes changelog posts only. Create an NPS survey in the AnnounceKit dashboard.");
+    }
     const draft = is_draft ?? true; // default: safe draft
     checkDate(args.expire_at, "expire_at");
 
