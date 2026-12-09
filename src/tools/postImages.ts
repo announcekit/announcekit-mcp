@@ -17,10 +17,10 @@ export const CHAT_ATTACHMENT_HELP =
   "file with prepare_image_upload; or open the post with the edit_url from the tool result and drop the picture " +
   "into the editor (give them that link).";
 
-/** One sentence per post tool on how images work, plus the chat-attachment case. */
-export const imagesHelp = (withCover: boolean) =>
+/** One sentence per post or article tool on how images work, plus the chat-attachment case. */
+export const imagesHelp = (withCover: boolean, item = "post") =>
   `Images: <img src="https://..."> in the body${withCover ? " and cover_image_url" : ""} are copied into AnnounceKit ` +
-  `when the post is saved; for a file on the user's computer use prepare_image_upload first. ${CHAT_ATTACHMENT_HELP}`;
+  `when the ${item} is saved; for a file on the user's computer use prepare_image_upload first. ${CHAT_ATTACHMENT_HELP}`;
 
 /** Most images copied from a body per tool call. */
 export const MAX_IMAGES_PER_CALL = 10;

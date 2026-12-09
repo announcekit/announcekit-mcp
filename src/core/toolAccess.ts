@@ -81,6 +81,10 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   list_kb_folders: { needs: [read("kb")], product: "knowledge_base" },
   list_articles: { needs: [read("kb")], product: "knowledge_base" },
   get_article: { needs: [read("kb")], product: "knowledge_base" },
+  save_kb_folder: { needs: [write("kb")], product: "knowledge_base" },
+  create_article: { needs: [write("kb")], product: "knowledge_base" },
+  update_article: { needs: [write("kb")], product: "knowledge_base" },
+  publish_article: { needs: [write("kb"), write("publish")], product: "knowledge_base" },
 };
 
 const PRODUCT_NAMES: Record<string, string> = {
