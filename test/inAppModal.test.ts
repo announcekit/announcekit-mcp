@@ -111,6 +111,7 @@ test("list_posts and get_post still show a Modal, with kind modal", async () => 
         external_url: null,
         image: null,
         labels: [],
+        kb_articles: [],
         contents: [{ locale_id: "en", title: "Old", body: "", summary: null, url: "" }],
       },
     },

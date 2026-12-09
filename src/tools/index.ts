@@ -39,6 +39,11 @@ import unarchivePost from "./unarchivePost.js";
 import createInAppMessage from "./createInAppMessage.js";
 import updateInAppMessage from "./updateInAppMessage.js";
 
+// NPS surveys (drafts; going live is publish_post / schedule_post) and their results
+import createNpsSurvey from "./createNpsSurvey.js";
+import updateNpsSurvey from "./updateNpsSurvey.js";
+import listNpsAnswers from "./listNpsAnswers.js";
+
 // post templates
 import listPostTemplates from "./listPostTemplates.js";
 import savePostTemplate from "./savePostTemplate.js";
@@ -109,6 +114,9 @@ export const allTools: AnyToolDefinition[] = [
   // in-app messages
   createInAppMessage,
   updateInAppMessage,
+  // NPS surveys
+  createNpsSurvey,
+  updateNpsSurvey,
   // templates
   listPostTemplates,
   savePostTemplate,
@@ -121,6 +129,7 @@ export const allTools: AnyToolDefinition[] = [
   listActivities,
   listOpens,
   getNps,
+  listNpsAnswers,
   // audience
   listSegments,
   listExternalUsers,

@@ -6,7 +6,16 @@ import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 import { boostersOf, draftSummary } from "./publishSummary.js";
-import { inAppOutlook, kindOf, MODAL_REFUSAL, readSettings, settingsResult } from "./boosterPost.js";
+import {
+  inAppOutlook,
+  kindOf,
+  MODAL_REFUSAL,
+  readSettings,
+  readSurveySettings,
+  settingsResult,
+  surveyOutlook,
+  surveySettingsResult,
+} from "./boosterPost.js";
 import { editUrlOf } from "./postCommon.js";
 import { pickLocale } from "./kbCommon.js";
 
@@ -50,7 +59,8 @@ export default defineTool({
     "(the post's editor in the dashboard), its email switch and boosters, and the linked Knowledge Base articles (kb_articles). For a draft, publish_summary says " +
     "what publishing it with its stored options would do. Use before editing, translating, or reviewing a post. " +
     "type is post, notification (an in-app message: settings gives its kind, show and link, and a draft's in_app " +
-    "who sees it and what it replaces) or nps.",
+    "who sees it and what it replaces) or nps (a survey: settings gives its question, follow-up and show, and a " +
+    "draft's survey who sees it and what it replaces).",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
@@ -99,7 +109,16 @@ export default defineTool({
                 ? { in_app: { note: MODAL_REFUSAL } }
                 : { in_app: await inAppOutlook(client, project_id, post_id, kind, segment_filters) }),
           }
-        : {};
+        : p.type === "nps"
+          ? {
+              settings:
+                surveySettingsResult(
+                  pickLocale(p.contents, data.project.locale)?.title ?? null,
+                  await readSurveySettings(client, project_id, post_id),
+                ) ?? "No settings saved: it was made without the NPS editor. update_nps_survey saves the defaults.",
+              ...(p.is_draft ? { survey: await surveyOutlook(client, project_id, post_id, segment_filters) } : {}),
+            }
+          : {};
     return {
       ...p,
       type: p.type ?? "post",
