@@ -1,6 +1,6 @@
 /**
- * comment_feature_request — Adds an internal comment to a feature request,
- * optionally changing its status.
+ * comment_feature_request — Adds a team comment to a feature request, public
+ * (shown on the portal) or internal (team only).
  */
 
 import { z } from "zod";
@@ -14,14 +14,19 @@ export default defineTool({
   name: "comment_feature_request",
   title: "Comment on Feature Request",
   description:
-    "Adds a comment to a feature request and optionally sets its status. Use " +
-    "reply_feature_request to send a message to its subscribers instead.",
+    "Adds a comment to a feature request as the team. status is the comment's visibility: public (the default) " +
+    "is shown on the feature request portal; internal is seen by the team only. The workspace's team is " +
+    "notified (email, Slack, webhooks as set up); voters are not. Use reply_feature_request to email the " +
+    "author, commenters or voters instead.",
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
     feature_request_id: z.string().describe("The feature request ID"),
     content: z.string().describe("Comment text"),
-    status: z.string().optional().describe("New status name (optional)"),
+    status: z
+      .enum(["public", "internal"])
+      .optional()
+      .describe("Visibility of the comment: public (default, shown on the portal) or internal (team only)"),
   },
   handler: async ({ project_id, feature_request_id, content, status }, { client }) => {
     const data = await client.graphql<Result>(

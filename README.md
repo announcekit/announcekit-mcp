@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 23 read tools)                  |
-| `write` | read + create/update (all 47 tools, no deletes)   |
+| `read`  | queries only (the 24 read tools)                  |
+| `write` | read + create/update (all 48 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -108,9 +108,12 @@ takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
 the default, `in_app`, `nps`, or `all` for posts and in-app messages), `status`
 and `label_ids`; `list_opens` (who opened the widget or visited the portal,
 signed-in people, 13 months back) takes `since` / `until`, `types`, `person_id`
-and `search`. Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive;
+and `search`; `list_feature_requests` takes `query`, `state` (`pending`,
+`approved`, `internal`, `archived`: the dashboard's filters), `label_ids` and
+`since` / `until`. Dates are `YYYY-MM-DD`, whole days in UTC, `until` inclusive;
 `limit` is 1-50 (default 20). Paged results carry `page`, `pages` and `has_more`;
-`list_feature_requests` returns 20 requests a page.
+`list_feature_requests` returns 20 requests a page. `list_roadmap` returns every
+column and item (up to 250) in one answer.
 
 **Analytics:** `get_overview` returns the dashboard's Overview page for 7, 30 or 90
 days (`daily: true` adds per-day rows); `get_post_performance` returns one post's
@@ -118,11 +121,12 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (23):** `save_label`, `update_widget`, `create_post`, `update_post`,
+**Write / create / update (24):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`,
 `create_in_app_message`, `update_in_app_message`, `create_feature_request`,
-`update_feature_request`, `comment_feature_request`, `reply_feature_request`, `create_roadmap_item`,
+`update_feature_request`, `comment_feature_request`, `reply_feature_request`,
+`merge_feature_requests`, `create_roadmap_item`,
 `update_roadmap_item`, `create_roadmap_status`, `import_external_users`,
 `save_segment`
 
@@ -135,7 +139,12 @@ item's position). A request's place on the roadmap is the item it is linked to:
 `update_feature_request` takes `roadmap_item_id`, and `create_roadmap_item`
 takes `feature_request_id` to create an item and link the request, as the
 dashboard's Move to roadmap does. `update_roadmap_item` with `status_id` moves
-the item to the end of that column.
+the item to the end of that column. `comment_feature_request` takes `status`:
+`public` (the default, shown on the portal) or `internal` (team only).
+`merge_feature_requests` moves the votes and comments of `duplicate_id` to
+`keep_id` and removes the duplicate; it cannot be undone, so the tool asks the
+model to name both requests and wait for a yes. The API refuses merge for a
+legacy `write` token.
 
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
@@ -200,6 +209,14 @@ subscribers it would reach. Pass `true` to send it, or `false` to publish withou
 it (the switch is turned off). Before sending, run `dry_run`, tell the person the
 number, and send only after they agree. A post that was already emailed is not
 emailed again.
+
+`reply_feature_request` emails a reply to the request's author (`to: author`, the
+default), or to every person with an email who commented on it
+(`commentators`) or voted for it (`upvoters`), each address once. `subject` is
+required and the text is 1-3,000 characters. Before sending, the model tells the
+person who receives it (with the counts from `get_feature_request`) and waits
+for a yes. The same subject and text to the same group within 60 minutes reaches
+only the people not emailed yet.
 
 ### Audience filters
 

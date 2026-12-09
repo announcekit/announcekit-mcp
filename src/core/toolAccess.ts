@@ -73,6 +73,7 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   update_feature_request: { needs: [write("feedback")], product: "feature_requests" },
   comment_feature_request: { needs: [write("feedback")], product: "feature_requests" },
   reply_feature_request: { needs: [write("feedback"), write("publish")], product: "feature_requests" },
+  merge_feature_requests: { needs: [write("feedback")], product: "feature_requests" },
   list_roadmap: { needs: [read("feedback")], product: "roadmap" },
   create_roadmap_item: { needs: [write("feedback")], product: "roadmap" },
   update_roadmap_item: { needs: [write("feedback")], product: "roadmap" },

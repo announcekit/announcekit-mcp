@@ -26,17 +26,18 @@ export default defineTool({
   title: "List Roadmap",
   description:
     "Lists the project's product roadmap: the status columns (e.g. Planned / In " +
-    "Progress / Done) and the items in them with due dates.",
+    "Progress / Done) and the items in them with due dates. Every column and item, up to 250 items, comes " +
+    "in one answer; there are no further pages.",
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
-    page: z.number().int().min(0).optional().describe("Page number, starting at 0"),
+    page: z.number().int().min(0).optional().describe("Ignored: the whole roadmap comes in one answer"),
   },
-  handler: async ({ project_id, page }, { client }) => {
+  handler: async ({ project_id }, { client }) => {
     const data = await client.graphql<RoadmapResult>(
-      `query ListRoadmap($project_id: ID!, $page: Int) {
+      `query ListRoadmap($project_id: ID!) {
          statuses(project_id: $project_id) { id name color }
-         issues(project_id: $project_id, page: $page) {
+         issues(project_id: $project_id) {
            count
            page
            pages
@@ -49,7 +50,7 @@ export default defineTool({
            }
          }
        }`,
-      { project_id, page },
+      { project_id },
     );
     return { statuses: data.statuses, items: data.issues };
   },
