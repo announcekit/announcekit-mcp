@@ -13,7 +13,7 @@ import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ApiError, RateLimitError, ValidationError } from "../core/errors.js";
 import { parseFilter } from "./widgetTargeting.js";
 import { editUrlOf, SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
-import { inAppOutlook, kindOf, refuseModal } from "./boosterPost.js";
+import { inAppOutlook, kindOf, NPS_FLAG, refuseModal, refuseWithoutNps, surveyOutlook } from "./boosterPost.js";
 
 /** The dashboard's booster names. The stored flags are named differently: boost-overlay is the Modal, boost-modal the Pop-up. */
 const BOOSTERS = { bar: "boost-bar", modal: "boost-overlay", popup: "boost-modal" } as const;
@@ -88,6 +88,8 @@ interface PostFields {
 
 export interface PublishContext {
   post: PostFields;
+  /** The workspace's products (plan and live add-ons). */
+  products: string[];
   project: {
     is_subscribable: boolean;
     locales: Array<{ locale_id: string }>;
@@ -101,6 +103,8 @@ export interface PublishContext {
   audience: { total: number | null; in_segment: number | null } | null;
 }
 
+/** An in-app message or an NPS survey: the widget shows it on its own, and going live lifts its pause. */
+const isBooster = (p: { type: string | null }) => p.type === "notification" || p.type === "nps";
 const isLive = (p: PostFields) => !p.is_draft && new Date(p.visible_at).getTime() <= Date.now();
 /** The email went out with an earlier publish (the app never sends it twice). */
 const emailAlreadySent = (p: PostFields) => p.is_pushed && isLive(p);
@@ -133,7 +137,7 @@ export async function readPublishContext(
   const data = await client.graphql<{
     post: PostFields;
     project: PublishContext["project"];
-    apiAccess: { has_permissions: boolean; areas: Array<{ key: string; level: string }> };
+    apiAccess: { has_permissions: boolean; areas: Array<{ key: string; level: string }>; products: string[] };
   }>(
     `query PublishContext($project_id: ID!, $post_id: ID!) {
        post(project_id: $project_id, post_id: $post_id) {
@@ -143,13 +147,20 @@ export async function readPublishContext(
          is_subscribable locales { locale_id } plan { hasSubscriptions hasBoosters }
          email_quota { remaining } feeds { is_disabled }
        }
-       apiAccess(project_id: $project_id) { has_permissions areas { key level } }
+       apiAccess(project_id: $project_id) { has_permissions areas { key level } products }
      }`,
     { project_id, post_id },
   );
   const setup = data.apiAccess.areas.find((a) => a.key === "setup");
   const canReadSetup = !data.apiAccess.has_permissions || setup?.level === "read" || setup?.level === "write";
-  const c: PublishContext = { post: data.post, project: data.project, widgets: null, changelogOn: null, audience: null };
+  const c: PublishContext = {
+    post: data.post,
+    project: data.project,
+    products: data.apiAccess.products,
+    widgets: null,
+    changelogOn: null,
+    audience: null,
+  };
   const wantsEmail = (email_subscribers ?? c.post.is_pushed) && canEmail(c) && !emailAlreadySent(c.post);
 
   const [widgets, audience] = await Promise.all([
@@ -268,7 +279,15 @@ export function buildSummary(c: PublishContext, s: SummaryInput) {
     channels: {
       widget,
       changelog_page:
-        p.type === "notification" ? "not shown there (an in-app message)" : c.changelogOn === null ? unknownSetup : c.changelogOn ? "on" : "off",
+        p.type === "notification"
+          ? "not shown there (an in-app message)"
+          : p.type === "nps"
+            ? "not shown there (an NPS survey)"
+            : c.changelogOn === null
+              ? unknownSetup
+              : c.changelogOn
+                ? "on"
+                : "off",
       email: sends ? "on" : "off",
       boosters: s.boosters.map((b) => BOOSTER_LABEL[b]),
     },
@@ -299,14 +318,19 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
   const read = await readPublishContext(client, args.project_id, args.post_id, args.email_subscribers);
   const p = read.post;
   if (p.type === "notification") refuseModal(p.flags);
+  if (p.type === "nps") refuseWithoutNps(read.products);
   if (args.boosters !== undefined && (p.type ?? "post") !== "post") {
-    throw new ValidationError("boosters apply to changelog posts only: an in-app message's kind is fixed when it is created.");
+    throw new ValidationError(
+      p.type === "nps"
+        ? "boosters apply to changelog posts only: an NPS survey has none."
+        : "boosters apply to changelog posts only: an in-app message's kind is fixed when it is created.",
+    );
   }
   const keepsDate = when === "now" && isLive(p);
-  // Going live lifts an in-app message's pause, as the editor's Resume does; the summary reads it unpaused.
-  const unpause = p.type === "notification" && (!!p.is_paused || !keepsDate);
+  // Going live lifts an in-app message's or survey's pause, as the editor's Resume does; the summary reads it unpaused.
+  const unpause = isBooster(p) && (!!p.is_paused || !keepsDate);
   const c = unpause ? { ...read, post: { ...p, is_paused: false } } : read;
-  const inApp = p.type === "notification" && !keepsDate ? await inAppBlock(client, args.project_id, p) : undefined;
+  const inApp = isBooster(p) && !keepsDate ? await inAppBlock(client, args.project_id, p) : undefined;
   const key = when === "now" ? "published" : "scheduled";
   const plan: SummaryInput = {
     goes_live: keepsDate ? null : when,
@@ -358,8 +382,15 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
   };
 }
 
-/** An in-app message: who sees it and what it takes the place of, read before the save (after it, it is the live one). */
+/** An in-app message or survey: who sees it and what it takes the place of, read before the save (after it, it is the live one). */
 async function inAppBlock(client: AnnouncekitClient, project_id: string, p: PostFields) {
+  if (p.type === "nps") {
+    return {
+      survey: p.flags.includes(NPS_FLAG)
+        ? await surveyOutlook(client, project_id, p.id, p.segment_filters)
+        : { warning: "This survey has no boost-nps flag, so the widget does not show it: it was made without the NPS editor. Create a new one with create_nps_survey." },
+    };
+  }
   const kind = kindOf(p.flags);
   // A Modal is refused before this.
   if (!kind || kind === "modal") {
@@ -371,8 +402,8 @@ async function inAppBlock(client: AnnouncekitClient, project_id: string, p: Post
 /** get_post: what publishing a draft with its stored options would do. */
 export async function draftSummary(client: AnnouncekitClient, project_id: string, post_id: string) {
   const read = await readPublishContext(client, project_id, post_id);
-  // publish_post lifts an in-app message's pause.
-  const c = read.post.type === "notification" ? { ...read, post: { ...read.post, is_paused: false } } : read;
+  // publish_post lifts an in-app message's or survey's pause.
+  const c = isBooster(read.post) ? { ...read, post: { ...read.post, is_paused: false } } : read;
   const p = c.post;
   return buildSummary(c, {
     goes_live: "now",

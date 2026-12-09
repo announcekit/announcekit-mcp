@@ -15,7 +15,7 @@ export default defineTool({
   name: "update_post",
   title: "Update Post",
   description:
-    "Edits an existing changelog post (draft or live); in-app messages use update_in_app_message. Pass only what you want to change: " +
+    "Edits an existing changelog post (draft or live); in-app messages use update_in_app_message, NPS surveys update_nps_survey. Pass only what you want to change: " +
     "title/body/summary (for one locale), labels, visibility or expiry dates, " +
     "pin, boosters, or which widgets it is limited to. Everything else is " +
     "preserved. Does NOT publish a draft or email subscribers — use publish_post for that. " +
@@ -80,7 +80,7 @@ export default defineTool({
       throw new ValidationError(`Post ${args.post_id} is an in-app message: change it with update_in_app_message.`);
     }
     if (stored.post.type === "nps") {
-      throw new ValidationError(`Post ${args.post_id} is an NPS survey: change it in the AnnounceKit dashboard.`);
+      throw new ValidationError(`Post ${args.post_id} is an NPS survey: change it with update_nps_survey.`);
     }
     const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
     // Without a locale, text edits go to the default-language version.

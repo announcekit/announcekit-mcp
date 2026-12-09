@@ -91,7 +91,7 @@ export default defineTool({
     type: z
       .enum(["post", "notification", "nps"])
       .optional()
-      .describe("Only 'post' (a changelog post, the default). In-app messages: create_in_app_message. NPS surveys are made in the dashboard."),
+      .describe("Only 'post' (a changelog post, the default). In-app messages: create_in_app_message. NPS surveys: create_nps_survey."),
     ...optionInputs,
   },
   handler: async (args, { client }) => {
@@ -101,7 +101,7 @@ export default defineTool({
       throw new ValidationError("create_post makes changelog posts only. Create an in-app message with create_in_app_message.");
     }
     if (type === "nps") {
-      throw new ValidationError("create_post makes changelog posts only. Create an NPS survey in the AnnounceKit dashboard.");
+      throw new ValidationError("create_post makes changelog posts only. Create an NPS survey with create_nps_survey.");
     }
     const draft = is_draft ?? true; // default: safe draft
     checkDate(args.expire_at, "expire_at");

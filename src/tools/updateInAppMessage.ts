@@ -75,7 +75,7 @@ export default defineTool({
     if (p.type !== "notification") {
       throw new ValidationError(
         p.type === "nps"
-          ? `Post ${post_id} is an NPS survey, not an in-app message. Edit it in the AnnounceKit dashboard.`
+          ? `Post ${post_id} is an NPS survey, not an in-app message. Edit it with update_nps_survey.`
           : `Post ${post_id} is a changelog post, not an in-app message. Edit it with update_post.`,
       );
     }
