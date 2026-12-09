@@ -1,8 +1,11 @@
-// Knowledge Base read tools: status, public address, date window and folder filter. Run: npm test
+// Knowledge Base tools: status, public address, date window, folder filter and the write tools' saves. Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import listArticles from "../src/tools/listArticles.js";
 import { kbStatus } from "../src/tools/kbCommon.js";
+import updateArticle from "../src/tools/updateArticle.js";
+import saveKbFolder from "../src/tools/saveKbFolder.js";
+import publishArticle from "../src/tools/publishArticle.js";
 
 const modernFeed = { url: "https://example.test/acme/", is_disabled: false, theme: { layout: { layout_mode: "modern" } } };
 
@@ -87,4 +90,73 @@ test("a bad date is refused with the format", async () => {
     listArticles.handler({ project_id: "1", updated_since: "2026-02-01", updated_until: "2026-01-01" }, { client }),
     /after updated_until/,
   );
+});
+
+// Write tools: a fake client that answers the reads and records the save.
+function writeClient(read: Record<string, unknown>) {
+  const saves: Array<Record<string, unknown>> = [];
+  const saved = {
+    id: "7", folder_id: "5", is_draft: true, is_archived: false, publish_at: null, published_at: null,
+    slug: "a-7", custom_slug: null, labels: [], contents: [{ locale_id: "en", title: "T" }],
+  };
+  const client = {
+    async graphql(query: string, vars: Record<string, unknown>) {
+      if (query.includes("SaveKbArticle")) {
+        saves.push(vars);
+        return { saveKnowledgeBaseArticle: saved };
+      }
+      if (query.includes("SaveKbFolder")) {
+        saves.push(vars);
+        return { saveKnowledgeBaseFolder: { id: "5", parent_folder_id: null, sort_index: 0, articles_count: 0, contents: vars.contents } };
+      }
+      return read;
+    },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { client: client as any, saves };
+}
+
+test("update_article with only a title sends a partial save of that title", async () => {
+  const { client, saves } = writeClient({
+    project: { locale: "en", locales: [{ locale_id: "en" }, { locale_id: "tr" }] },
+    knowledgeBaseArticle: { contents: [{ locale_id: "en", title: "Old" }] },
+  });
+  await updateArticle.handler({ project_id: "1", article_id: "7", title: "New" }, { client });
+  assert.deepEqual(saves[0], {
+    project_id: "1",
+    article_id: "7",
+    partial: true,
+    contents: [{ locale_id: "en", title: "New" }],
+  });
+  await assert.rejects(
+    updateArticle.handler({ project_id: "1", article_id: "7", locale: "de", title: "X", body: "<p>x</p>" }, { client }),
+    /not enabled.*en, tr/,
+  );
+  await assert.rejects(updateArticle.handler({ project_id: "1", article_id: "7", locale: "tr", title: "X" }, { client }), /both title and body/);
+});
+
+test("renaming a folder keeps its other languages", async () => {
+  const { client, saves } = writeClient({
+    project: { locale: "en" },
+    knowledgeBaseFolders: [
+      {
+        id: "5", parent_folder_id: null, sort_index: 0, articles_count: 0,
+        contents: [{ locale_id: "en", name: "Old", description: "d" }, { locale_id: "tr", name: "Eski", description: null }],
+      },
+    ],
+  });
+  await saveKbFolder.handler({ project_id: "1", folder_id: "5", name: "New" }, { client });
+  assert.equal(saves[0].parent_folder_id, undefined);
+  assert.deepEqual(saves[0].contents, [
+    { locale_id: "tr", name: "Eski", description: null },
+    { locale_id: "en", name: "New", description: "d" },
+  ]);
+});
+
+test("publish_article refuses a past time and publishes a draft now", async () => {
+  const { client, saves } = writeClient({ project: { locale: "en" }, knowledgeBaseArticle: { is_draft: true, is_archived: false } });
+  await assert.rejects(publishArticle.handler({ project_id: "1", article_id: "7", publish_at: "2020-01-01" }, { client }), /future/);
+  assert.equal(saves.length, 0);
+  await publishArticle.handler({ project_id: "1", article_id: "7" }, { client });
+  assert.deepEqual(saves[0], { project_id: "1", article_id: "7", partial: true, is_draft: false });
 });

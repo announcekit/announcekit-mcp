@@ -77,3 +77,52 @@ export async function kbPortalBase(client: AnnouncekitClient, project_id: string
 export function kbPublicUrl(base: string | null, a: { is_draft: boolean; is_archived: boolean; slug: string }): string | null {
   return base && !a.is_draft && !a.is_archived ? `${base}/knowledge-base/${a.slug}` : null;
 }
+
+export interface SavedKbArticle {
+  id: string;
+  folder_id: string | null;
+  is_draft: boolean;
+  is_archived: boolean;
+  publish_at: string | null;
+  published_at: string | null;
+  slug: string;
+  custom_slug: string | null;
+  labels: Array<{ id: string; name: string }>;
+  contents: Array<{ locale_id: string; title: string }>;
+}
+
+/**
+ * The article save every KB write tool sends. A variable left out of the
+ * request leaves that field as stored; an explicit null clears it.
+ */
+export const SAVE_KB_ARTICLE_MUTATION = `mutation SaveKbArticle(
+    $project_id: ID!, $partial: Boolean, $article_id: ID, $folder_id: ID, $is_draft: Boolean, $slug: String,
+    $seo_title: String, $seo_description: String, $publish_at: Date, $is_archived: Boolean, $label_ids: [ID!],
+    $contents: [KnowledgeBaseArticleContentInput!]
+  ) {
+    saveKnowledgeBaseArticle(
+      project_id: $project_id, partial: $partial, article_id: $article_id, folder_id: $folder_id,
+      is_draft: $is_draft, slug: $slug, seo_title: $seo_title, seo_description: $seo_description,
+      publish_at: $publish_at, is_archived: $is_archived, label_ids: $label_ids, contents: $contents
+    ) {
+      id folder_id is_draft is_archived publish_at published_at slug custom_slug
+      labels { id name }
+      contents { locale_id title }
+    }
+  }`;
+
+/** What the write tools answer about a saved article. */
+export function kbArticleResult(a: SavedKbArticle, locale: string) {
+  return {
+    id: String(a.id),
+    title: pickLocale(a.contents, locale)?.title ?? "",
+    languages: a.contents.map((c) => c.locale_id),
+    status: kbStatus(a),
+    folder_id: a.folder_id == null ? null : String(a.folder_id),
+    labels: a.labels.map((l) => ({ id: String(l.id), name: l.name })),
+    slug: a.slug,
+    publish_at: a.publish_at,
+    published_at: a.published_at,
+    edit_url: kbEditUrl(String(a.id)),
+  };
+}

@@ -84,10 +84,14 @@ import createRoadmapItem from "./createRoadmapItem.js";
 import updateRoadmapItem from "./updateRoadmapItem.js";
 import createRoadmapStatus from "./createRoadmapStatus.js";
 
-// knowledge base (read)
+// knowledge base (no deletes)
 import listKbFolders from "./listKbFolders.js";
 import listArticles from "./listArticles.js";
 import getArticle from "./getArticle.js";
+import saveKbFolder from "./saveKbFolder.js";
+import createArticle from "./createArticle.js";
+import updateArticle from "./updateArticle.js";
+import publishArticle from "./publishArticle.js";
 
 export const allTools: AnyToolDefinition[] = [
   // projects, workspace facts & labels
@@ -156,4 +160,8 @@ export const allTools: AnyToolDefinition[] = [
   listKbFolders,
   listArticles,
   getArticle,
+  saveKbFolder,
+  createArticle,
+  updateArticle,
+  publishArticle,
 ];
