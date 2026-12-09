@@ -56,6 +56,9 @@ import getNps from "./getNps.js";
 // audience & targeting
 import listSegments from "./listSegments.js";
 import listExternalUsers from "./listExternalUsers.js";
+import getExternalUser from "./getExternalUser.js";
+import importExternalUsers from "./importExternalUsers.js";
+import saveSegment from "./saveSegment.js";
 
 // feeds / portals
 import listFeeds from "./listFeeds.js";
@@ -115,6 +118,9 @@ export const allTools: AnyToolDefinition[] = [
   // audience
   listSegments,
   listExternalUsers,
+  getExternalUser,
+  importExternalUsers,
+  saveSegment,
   // feeds
   listFeeds,
   getPortal,
