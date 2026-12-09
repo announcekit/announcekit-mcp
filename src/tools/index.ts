@@ -64,13 +64,14 @@ import saveSegment from "./saveSegment.js";
 import listFeeds from "./listFeeds.js";
 import getPortal from "./getPortal.js";
 
-// feature requests (no deletes/merge)
+// feature requests (no deletes)
 import listFeatureRequests from "./listFeatureRequests.js";
 import getFeatureRequest from "./getFeatureRequest.js";
 import createFeatureRequest from "./createFeatureRequest.js";
 import updateFeatureRequest from "./updateFeatureRequest.js";
 import commentFeatureRequest from "./commentFeatureRequest.js";
 import replyFeatureRequest from "./replyFeatureRequest.js";
+import mergeFeatureRequests from "./mergeFeatureRequests.js";
 
 // roadmap (no deletes)
 import listRoadmap from "./listRoadmap.js";
@@ -131,6 +132,7 @@ export const allTools: AnyToolDefinition[] = [
   updateFeatureRequest,
   commentFeatureRequest,
   replyFeatureRequest,
+  mergeFeatureRequests,
   // roadmap
   listRoadmap,
   createRoadmapItem,
