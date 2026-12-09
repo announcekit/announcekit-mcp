@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 22 read tools)                  |
-| `write` | read + create/update (all 39 tools, no deletes)   |
+| `read`  | queries only (the 23 read tools)                  |
+| `write` | read + create/update (all 42 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,13 +91,14 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (41)
+## Tools (44)
 
-**Read (22):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+**Read (23):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
 `get_widget`, `get_portal`, `list_posts`, `get_post`, `list_post_templates`,
 `get_post_stats`, `get_overview`, `get_post_performance`, `get_post_status_summary`,
 `list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_segments`,
-`list_external_users`, `list_feeds`, `list_feature_requests`, `list_roadmap`
+`list_external_users`, `list_feeds`, `list_feature_requests`, `get_feature_request`,
+`list_roadmap`
 
 Lists take filters so a report is one call, not a page crawl: `list_activities`
 takes `since` / `until`, `types`, `person_id`, `search` and `limit`;
@@ -116,16 +117,28 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (19):** `save_label`, `update_widget`, `create_post`, `update_post`,
+**Write / create / update (21):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`,
-`create_in_app_message`, `update_in_app_message`, `create_feature_request`, `comment_feature_request`,
-`reply_feature_request`, `create_roadmap_item`, `create_roadmap_status`
+`create_in_app_message`, `update_in_app_message`, `create_feature_request`,
+`update_feature_request`, `comment_feature_request`, `reply_feature_request`, `create_roadmap_item`,
+`update_roadmap_item`, `create_roadmap_status`
+
+**Feature requests and roadmap:** `get_feature_request` reads one request with
+every language, its labels, the roadmap item it is linked to, its comments
+(public and internal, newest first, at most 50) and the replies sent by email.
+`update_feature_request` and `update_roadmap_item` change only the fields that
+are sent and keep the rest (labels, other languages, the roadmap link, the
+item's position). A request's place on the roadmap is the item it is linked to:
+`update_feature_request` takes `roadmap_item_id`, and `create_roadmap_item`
+takes `feature_request_id` to create an item and link the request, as the
+dashboard's Move to roadmap does. `update_roadmap_item` with `status_id` moves
+the item to the end of that column.
 
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
 workspaces, and, for in-app message, feature request, roadmap and NPS tools, one
-of them has that product. A `read` token lists the 22 read tools at most. A tool that is
+of them has that product. A `read` token lists the 23 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
 

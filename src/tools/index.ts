@@ -63,13 +63,16 @@ import getPortal from "./getPortal.js";
 
 // feature requests (no deletes/merge)
 import listFeatureRequests from "./listFeatureRequests.js";
+import getFeatureRequest from "./getFeatureRequest.js";
 import createFeatureRequest from "./createFeatureRequest.js";
+import updateFeatureRequest from "./updateFeatureRequest.js";
 import commentFeatureRequest from "./commentFeatureRequest.js";
 import replyFeatureRequest from "./replyFeatureRequest.js";
 
 // roadmap (no deletes)
 import listRoadmap from "./listRoadmap.js";
 import createRoadmapItem from "./createRoadmapItem.js";
+import updateRoadmapItem from "./updateRoadmapItem.js";
 import createRoadmapStatus from "./createRoadmapStatus.js";
 
 export const allTools: AnyToolDefinition[] = [
@@ -117,11 +120,14 @@ export const allTools: AnyToolDefinition[] = [
   getPortal,
   // feature requests
   listFeatureRequests,
+  getFeatureRequest,
   createFeatureRequest,
+  updateFeatureRequest,
   commentFeatureRequest,
   replyFeatureRequest,
   // roadmap
   listRoadmap,
   createRoadmapItem,
+  updateRoadmapItem,
   createRoadmapStatus,
 ];
