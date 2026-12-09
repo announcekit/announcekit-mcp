@@ -11,6 +11,10 @@ import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ValidationError } from "../core/errors.js";
 import { parseDay } from "./listCommon.js";
 
+/** The dashboard's cap on a roadmap item's summary (roadmap item editor). */
+export const SUMMARY_MAX = 4000;
+export const SUMMARY_REFUSAL = "A roadmap item's summary can be at most 4,000 characters.";
+
 export interface StoredIssue {
   id: string;
   status_id: string;

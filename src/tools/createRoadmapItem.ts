@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { ApiError } from "../core/errors.js";
-import { fetchIssue, saveIssueChanges } from "./roadmapCommon.js";
+import { SUMMARY_MAX, SUMMARY_REFUSAL, fetchIssue, saveIssueChanges } from "./roadmapCommon.js";
 import { fetchFeatureRequest, saveFeatureRequestChanges } from "./featureRequestCommon.js";
 
 interface Result {
@@ -26,7 +26,7 @@ export default defineTool({
     project_id: z.string().describe("The project ID"),
     status_id: z.string().describe("The status/column ID (from list_roadmap)"),
     title: z.string().describe("Item title"),
-    summary: z.string().optional().describe("Description (optional)"),
+    summary: z.string().max(SUMMARY_MAX, SUMMARY_REFUSAL).optional().describe("Description (optional), up to 4,000 characters"),
     due_at: z.string().optional().describe("Due date (YYYY-MM-DD, optional)"),
     labels: z.array(z.string()).optional().describe("Label IDs (optional)"),
     issue_id: z.string().optional().describe("Update this existing item instead of creating one (prefer update_roadmap_item)"),

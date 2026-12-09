@@ -42,6 +42,7 @@ function fakeClient(record: ReturnType<typeof widget>) {
         saves.push(vars);
         return { saveWidget: { ...record, name: vars.name, options: JSON.parse(String(vars.options)) } };
       }
+      if (query.includes("hasThemes")) return { project: { plan: { hasThemes: true } } };
       return { widget: structuredClone(record) };
     },
   };

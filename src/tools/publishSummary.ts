@@ -22,6 +22,11 @@ const BOOSTER_NAMES = ["bar", "modal", "popup"] as const;
 const BOOSTER_FLAGS: string[] = Object.values(BOOSTERS);
 const BOOSTER_LABEL: Record<Booster, string> = { bar: "Bar", modal: "Modal", popup: "Pop-up" };
 
+/** One sentence for the post tools' descriptions: which plan capabilities the options need. */
+export const PLAN_NOTE =
+  "Targeting needs the segmentation capability; pin, expiry and a later date need post_customization " +
+  "(get_workspace plan.capabilities). ";
+
 export const optionInputs = {
   pin: z.boolean().optional().describe("Pin the post to the top of the changelog (true) or unpin it (false). Omit to keep."),
   expire_at: z

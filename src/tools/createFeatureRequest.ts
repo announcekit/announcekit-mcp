@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { assertDefaultLocale, fetchProjectLocales } from "./projectLocales.js";
-import { fetchFeatureRequest, saveFeatureRequestChanges } from "./featureRequestCommon.js";
+import { assertNotPending, fetchFeatureRequest, saveFeatureRequestChanges } from "./featureRequestCommon.js";
 
 interface SaveFRResult {
   saveFeatureRequest: { id: string; title: string };
@@ -15,8 +15,8 @@ export default defineTool({
   name: "create_feature_request",
   title: "Create Feature Request",
   description:
-    "Creates a feature request in a project. Optionally attach it to a roadmap item (issue_id) and labels, or " +
-    "mark it internal/approved. To change an existing request use update_feature_request; feature_request_id " +
+    "Creates a feature request in a project. Optionally attach it to a roadmap item (issue_id) and labels. A new " +
+    "request is approved and shows on the public portal unless is_internal: true or is_approved: false is sent. To change an existing request use update_feature_request; feature_request_id " +
     "here still updates one, changing only what is sent (its labels, other languages and roadmap link are kept).",
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
@@ -34,13 +34,17 @@ export default defineTool({
     issue_id: z.string().optional().describe("Link to a roadmap item"),
     labels: z.array(z.string()).optional().describe("Label IDs"),
     is_internal: z.boolean().optional().describe("Internal-only (not shown publicly)"),
-    is_approved: z.boolean().optional().describe("Mark as approved"),
+    is_approved: z
+      .boolean()
+      .optional()
+      .describe("New request: default true; false creates it pending. On an update false is refused (archive it instead)."),
   },
   handler: async (args, { client }) => {
     // The API requires content in the project's default locale (exact id).
     const pl = await fetchProjectLocales(client, args.project_id);
     assertDefaultLocale(pl, args.locale, "feature request", "as title/summary and omit locale");
     if (args.feature_request_id) {
+      assertNotPending({ approved: args.is_approved });
       // Read-change-save, so labels, other languages and the roadmap link are kept.
       const current = await fetchFeatureRequest(client, args.project_id, args.feature_request_id);
       const saved = await saveFeatureRequestChanges(client, args.project_id, current, {
@@ -65,7 +69,8 @@ export default defineTool({
         summary: args.summary,
         labels: args.labels,
         is_internal: args.is_internal,
-        is_approved: args.is_approved,
+        // The dashboard's "New request" always creates it approved.
+        is_approved: args.is_approved ?? true,
         contents: [{ locale_id: localeId, title: args.title, summary: args.summary }],
       },
     );

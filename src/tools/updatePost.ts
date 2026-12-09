@@ -8,8 +8,9 @@ import { defineTool } from "../core/tool.js";
 import { fetchPostTexts, SAVE_POST_MUTATION, SavePostResult } from "./postCommon.js";
 import { resolveTargetingInput } from "./widgetTargeting.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
-import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
+import { checkDate, optionInputs, postResult, withBoosters, PLAN_NOTE } from "./publishSummary.js";
 import { ValidationError } from "../core/errors.js";
+import { fetchProjectLocales, matchEnabledLocale } from "./projectLocales.js";
 
 export default defineTool({
   name: "update_post",
@@ -19,6 +20,7 @@ export default defineTool({
     "title/body/summary (for one locale), labels, visibility or expiry dates, " +
     "pin, boosters, or which widgets it is limited to. Everything else is " +
     "preserved. Does NOT publish a draft or email subscribers — use publish_post for that. " +
+    PLAN_NOTE +
     imagesHelp(true),
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
@@ -33,7 +35,7 @@ export default defineTool({
     locale: z
       .string()
       .optional()
-      .describe("Locale to apply title/body/summary to. Defaults to the project's default locale."),
+      .describe("Locale to apply title/body/summary to; must be enabled on the workspace. Defaults to the project's default locale."),
     labels: z.array(z.string()).optional().describe("Replace labels with these label IDs"),
     kb_article_ids: z
       .array(z.string())
@@ -83,16 +85,10 @@ export default defineTool({
       throw new ValidationError(`Post ${args.post_id} is an NPS survey: change it with update_nps_survey.`);
     }
     const editsText = args.title !== undefined || args.body !== undefined || args.summary !== undefined;
-    // Without a locale, text edits go to the default-language version.
-    const localeId =
-      editsText && !args.locale
-        ? await client
-            .graphql<{ project: { locale: string } }>(
-              `query ProjectLocale($project_id: ID!) { project(project_id: $project_id) { locale } }`,
-              { project_id: args.project_id },
-            )
-            .then((d) => d.project.locale)
-        : args.locale;
+    // Without a locale, text edits go to the default-language version. A locale must be enabled
+    // on the workspace (as update_post_locale checks); the project's own id is used.
+    const pl = editsText || args.locale ? await fetchProjectLocales(client, args.project_id) : undefined;
+    const localeId = args.locale ? matchEnabledLocale(pl!, args.locale) : pl?.defaultLocale;
     // A content needs both title and body: read the stored one only when the caller changes just one of them.
     const current =
       editsText && (args.title === undefined || args.body === undefined)

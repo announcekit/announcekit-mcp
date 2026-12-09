@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { ValidationError } from "../core/errors.js";
-import { featureRequestSummary, fetchFeatureRequest, saveFeatureRequestChanges } from "./featureRequestCommon.js";
+import { assertNotPending, featureRequestSummary, fetchFeatureRequest, saveFeatureRequestChanges } from "./featureRequestCommon.js";
 
 export default defineTool({
   name: "update_feature_request",
@@ -28,8 +28,11 @@ export default defineTool({
       .optional()
       .describe("Language of title/summary, e.g. 'de'; default the workspace's default language. A language the request does not have yet needs a title."),
     label_ids: z.array(z.string()).optional().describe("The request's labels, replacing the current ones (an empty list removes them)"),
-    approved: z.boolean().optional().describe("Approve (true) or set back to pending (false)"),
-    archived: z.boolean().optional().describe("Archive (true) or unarchive (false)"),
+    approved: z
+      .boolean()
+      .optional()
+      .describe("true approves a pending request. A request cannot be set back to pending (false is refused): archive it instead."),
+    archived: z.boolean().optional().describe("Archive (true; this also approves it, as rejecting in the dashboard does) or unarchive (false)"),
     internal: z.boolean().optional().describe("Internal: visible to the team only"),
     roadmap_item_id: z.string().optional().describe("Link the request to this roadmap item (id from list_roadmap)"),
   },
@@ -43,6 +46,7 @@ export default defineTool({
     if (locale !== undefined && changes.title === undefined && changes.summary === undefined) {
       throw new ValidationError("locale only selects the language of title and summary. Send a title or summary with it.");
     }
+    assertNotPending(changes);
     const current = await fetchFeatureRequest(client, project_id, feature_request_id);
     const saved = await saveFeatureRequestChanges(client, project_id, current, { ...changes, locale });
     return { saved: true, feature_request: featureRequestSummary(saved) };
