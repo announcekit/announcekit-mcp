@@ -14,7 +14,9 @@ import {
   inAppOutlook,
   kindOf,
   messageInputs,
+  MODAL_REFUSAL,
   readSettings,
+  refuseModal,
   saveSettings,
   settingsResult,
   withKind,
@@ -36,10 +38,11 @@ export default defineTool({
   name: "update_in_app_message",
   title: "Update In-app Message",
   description:
-    "Changes an in-app message (banner, pop-up or modal). Pass only what changes; the rest, appearance included, " +
+    "Changes an in-app message (banner or pop-up). Pass only what changes; the rest, appearance included, " +
     "stays as stored. The kind cannot be changed. paused: true stops a live message (it becomes a paused draft); " +
     "paused: false lifts the pause and leaves a draft, which publish_post takes live. A live or scheduled message " +
-    "also needs the Publish & send permission, and changes to it show at once. Never publishes.",
+    "also needs the Publish & send permission, and changes to it show at once. Never publishes. An older Modal " +
+    "message can be changed or paused, but paused: false is refused: the widget does not show Modal messages.",
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
@@ -79,10 +82,11 @@ export default defineTool({
     const kind = kindOf(p.flags);
     if (!kind) {
       throw new ValidationError(
-        `Post ${post_id} has no kind (banner, pop-up or modal), so the widget does not show it: it was made without ` +
+        `Post ${post_id} has no kind (banner or pop-up), so the widget does not show it: it was made without ` +
           "the in-app editor. Create a new one with create_in_app_message.",
       );
     }
+    if (args.paused === false) refuseModal(p.flags);
     checkTexts(kind, args.title, args.body, args.link_url);
 
     const vars: Record<string, unknown> = { project_id, post_id, partial: true };
@@ -143,13 +147,15 @@ export default defineTool({
       settings: settingsResult(kind, settings),
       ...(live
         ? { note: status === "live" ? "It is live: the change shows to visitors at once." : "It is scheduled: the change applies when it goes live." }
-        : {
-            ...(await inAppOutlook(client, project_id, post_id, kind, targeting ?? p.segment_filters)),
-            note:
-              args.paused === false
-                ? "The pause is lifted and it is a draft: publish_post takes it live, after telling the user who sees it and what it replaces."
-                : `It is not live (${status}). Before publishing, tell the user who sees it and what it replaces.`,
-          }),
+        : kind === "modal"
+          ? { note: MODAL_REFUSAL }
+          : {
+              ...(await inAppOutlook(client, project_id, post_id, kind, targeting ?? p.segment_filters)),
+              note:
+                args.paused === false
+                  ? "The pause is lifted and it is a draft: publish_post takes it live, after telling the user who sees it and what it replaces."
+                  : `It is not live (${status}). Before publishing, tell the user who sees it and what it replaces.`,
+            }),
     };
   },
 });
