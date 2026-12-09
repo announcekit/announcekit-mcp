@@ -89,6 +89,8 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   create_article: { needs: [write("kb")], product: "knowledge_base" },
   update_article: { needs: [write("kb")], product: "knowledge_base" },
   publish_article: { needs: [write("kb"), write("publish")], product: "knowledge_base" },
+  // publish: true also needs Publish & send; the API refuses that per call, before anything is written.
+  import_articles: { needs: [write("kb")], product: "knowledge_base" },
 };
 
 const PRODUCT_NAMES: Record<string, string> = {
