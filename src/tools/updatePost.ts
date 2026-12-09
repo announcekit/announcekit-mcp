@@ -35,6 +35,13 @@ export default defineTool({
       .optional()
       .describe("Locale to apply title/body/summary to. Defaults to the project's default locale."),
     labels: z.array(z.string()).optional().describe("Replace labels with these label IDs"),
+    kb_article_ids: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "Knowledge Base articles linked to the post (ids from list_articles). Replaces the links; [] removes them; " +
+          "omit to leave them. Ids that are not articles of this workspace are skipped.",
+      ),
     visible_at: z.string().optional().describe("New visibility date (ISO or YYYY-MM-DD)"),
     ...optionInputs,
     is_pinned: z.boolean().optional().describe("Same as pin (kept for older clients); pin wins when both are given."),
@@ -120,6 +127,7 @@ export default defineTool({
     }
 
     if (args.labels !== undefined) vars.labels = args.labels;
+    if (args.kb_article_ids !== undefined) vars.kb_article_ids = args.kb_article_ids;
     if (args.visible_at !== undefined) vars.visible_at = args.visible_at;
     if (args.expire_at !== undefined) vars.expire_at = args.expire_at;
     const pin = args.pin ?? args.is_pinned;
