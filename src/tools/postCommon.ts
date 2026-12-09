@@ -31,11 +31,13 @@ export async function fetchPostTexts(
 
 /**
  * The dashboard editor that opens this post. The API's edit_url is the changelog editor; an in-app message opens in
- * the In-app Notifications editor instead (the classic dashboard opens that page's list).
+ * the In-app Notifications editor and a survey in the NPS editor instead (the classic dashboard opens their lists).
  */
 export function editUrlOf(post: { id: string; type?: string | null; edit_url: string }): string {
-  if (post.type !== "notification") return post.edit_url;
-  return `${post.edit_url.replace(/\/dashboard\/.*$/, "")}/dashboard/inappnotifications?notification=${post.id}`;
+  const base = post.edit_url.replace(/\/dashboard\/.*$/, "");
+  if (post.type === "notification") return `${base}/dashboard/inappnotifications?notification=${post.id}`;
+  if (post.type === "nps") return `${base}/dashboard/nps?survey=${post.id}`;
+  return post.edit_url;
 }
 
 /** What every savePost call reads back (create, update, duplicate, publish). */

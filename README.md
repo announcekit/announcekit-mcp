@@ -27,8 +27,8 @@ carry a scope:
 
 | Scope   | Can do                                            |
 | ------- | ------------------------------------------------- |
-| `read`  | queries only (the 24 read tools)                  |
-| `write` | read + create/update (all 48 tools, no deletes)   |
+| `read`  | queries only (the 28 read tools)                  |
+| `write` | read + create/update (all 54 tools, no deletes)   |
 
 A token acts on behalf of its creator; if that member loses access to the
 project, the token stops working — recreate it to replace.
@@ -91,12 +91,12 @@ See [.env.example](.env.example).
 
 ---
 
-## Tools (47)
+## Tools (54)
 
-**Read (24):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
+**Read (28):** `list_projects`, `get_workspace`, `list_labels`, `list_widgets`,
 `get_widget`, `get_portal`, `list_posts`, `get_post`, `list_post_templates`,
 `get_post_stats`, `get_overview`, `get_post_performance`, `get_post_status_summary`,
-`list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_segments`,
+`list_feedback`, `list_activities`, `list_opens`, `get_nps`, `list_nps_answers`, `list_segments`,
 `list_external_users`, `get_external_user`, `list_feeds`, `list_feature_requests`,
 `get_feature_request`, `list_roadmap`
 
@@ -121,10 +121,11 @@ all-time channel numbers, email detail, and views by source and reactions for a
 range. Both read the app's cached Overview and post queries. A null number is not
 known (never emailed, the channel does not apply, analytics did not answer), never 0.
 
-**Write / create / update (24):** `save_label`, `update_widget`, `create_post`, `update_post`,
+**Write / create / update (26):** `save_label`, `update_widget`, `create_post`, `update_post`,
 `publish_post`, `schedule_post`, `update_post_locale`, `prepare_image_upload`,
 `duplicate_post`, `archive_post`, `unarchive_post`, `save_post_template`,
-`create_in_app_message`, `update_in_app_message`, `create_feature_request`,
+`create_in_app_message`, `update_in_app_message`, `create_nps_survey`,
+`update_nps_survey`, `create_feature_request`,
 `update_feature_request`, `comment_feature_request`, `reply_feature_request`,
 `merge_feature_requests`, `create_roadmap_item`,
 `update_roadmap_item`, `create_roadmap_status`, `import_external_users`,
@@ -149,7 +150,7 @@ legacy `write` token.
 The tool list depends on the connection: a tool is listed only when the token
 or connected app has the permissions it needs in at least one of its
 workspaces, and, for in-app message, feature request, roadmap and NPS tools, one
-of them has that product. A `read` token lists the 24 read tools at most. A tool that is
+of them has that product. A `read` token lists the 28 read tools at most. A tool that is
 not listed answers with the permission it needs. A permission change shows at
 the client's next tool list (hosted server: within a minute; local: after a restart).
 
@@ -199,6 +200,20 @@ so the tools name both before it goes live. The widget does not show Modal
 messages: an older one is listed with kind `modal` and can be archived, but
 `publish_post`, `schedule_post` and `update_in_app_message` with
 `paused: false` refuse it.
+
+**NPS surveys:** `create_nps_survey` makes a survey as a draft (the question,
+`ask_reason` and the follow-up question, `show`: `until_answered`,
+`until_closed` or `once`, dates, targeting); `update_nps_survey` changes it, or
+pauses it with `paused: true`. Appearance stays as set in the dashboard. The
+widget shows one live survey at a time, the newest one the visitor's targeting
+matches: publishing a new one takes the place of the one running, so the tools
+name it, and who sees the new one, before it goes live. In a workspace without
+NPS (on its plan or as an add-on) its surveys stay paused: `publish_post`,
+`schedule_post` and `update_nps_survey` with `paused: false` refuse them.
+`get_nps` gives the score, the promoters, passives and detractors (counts and
+percentages) and, with `since` / `until`, the score per day, for one survey or
+all of them; with no answers it says so and gives no score. `list_nps_answers`
+lists the answers (score, reason, who, when), 10 a page.
 
 ### Publishing with email
 

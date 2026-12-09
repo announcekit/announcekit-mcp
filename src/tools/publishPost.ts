@@ -20,7 +20,8 @@ export default defineTool({
     "the post is live after the save. On a post that is already live the date is kept and only the options " +
     "passed are applied. An in-app message (banner or pop-up) goes live unpaused and takes the place of the " +
     "live one of its kind; before publishing, run dry_run and tell the user who sees it and what it replaces (in_app). " +
-    "A Modal in-app message is refused: the widget does not show it.",
+    "A Modal in-app message is refused: the widget does not show it. An NPS survey likewise goes live unpaused and " +
+    "takes the place of the live survey; tell the user who sees it and what it replaces (survey).",
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {
     project_id: z.string().describe("The project ID"),

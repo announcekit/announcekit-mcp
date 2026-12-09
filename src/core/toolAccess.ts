@@ -54,7 +54,11 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   // A live or scheduled message also needs Publish & send; the API refuses that per call.
   create_in_app_message: { needs: [write("posts")], product: "in_app" },
   update_in_app_message: { needs: [write("posts")], product: "in_app" },
-  get_nps: { needs: [read("posts")], product: "nps" },
+  // A live or scheduled survey also needs Publish & send; the API refuses that per call.
+  create_nps_survey: { needs: [write("posts")], product: "nps" },
+  update_nps_survey: { needs: [write("posts")], product: "nps" },
+  get_nps: { needs: [read("analytics")], product: "nps" },
+  list_nps_answers: { needs: [read("people")], product: "nps" },
   get_post_stats: { needs: [read("analytics")] },
   get_overview: { needs: [read("analytics")] },
   get_post_performance: { needs: [read("analytics")] },
