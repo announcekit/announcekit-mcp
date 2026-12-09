@@ -6,7 +6,7 @@ import { z } from "zod";
 import { defineTool } from "../core/tool.js";
 import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 import { boostersOf, draftSummary } from "./publishSummary.js";
-import { inAppOutlook, kindOf, readSettings, settingsResult } from "./boosterPost.js";
+import { inAppOutlook, kindOf, MODAL_REFUSAL, readSettings, settingsResult } from "./boosterPost.js";
 import { editUrlOf } from "./postCommon.js";
 
 interface PostResult {
@@ -88,7 +88,11 @@ export default defineTool({
             settings:
               settingsResult(kind, await readSettings(client, project_id, post_id)) ??
               "No settings saved: it was made without the in-app editor. update_in_app_message saves the defaults.",
-            ...(p.is_draft && kind ? { in_app: await inAppOutlook(client, project_id, post_id, kind, segment_filters) } : {}),
+            ...(!p.is_draft || !kind
+              ? {}
+              : kind === "modal"
+                ? { in_app: { note: MODAL_REFUSAL } }
+                : { in_app: await inAppOutlook(client, project_id, post_id, kind, segment_filters) }),
           }
         : {};
     return {
@@ -102,7 +106,8 @@ export default defineTool({
       ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
       targeting: summarizeTargeting(segment_filters, widgets),
-      ...(p.is_draft ? { publish_summary: await draftSummary(client, project_id, post_id) } : {}),
+      // A Modal cannot be published, so there is no publish to sum up.
+      ...(p.is_draft && kind !== "modal" ? { publish_summary: await draftSummary(client, project_id, post_id) } : {}),
     };
   },
 });
