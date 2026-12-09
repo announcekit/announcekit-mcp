@@ -58,6 +58,7 @@ export const SAVE_POST_MUTATION = `
     $image_id: ID
     $type: String
     $is_paused: Boolean
+    $kb_article_ids: [ID!]
   ) {
     savePost(
       project_id: $project_id
@@ -75,6 +76,7 @@ export const SAVE_POST_MUTATION = `
       image_id: $image_id
       type: $type
       is_paused: $is_paused
+      kb_article_ids: $kb_article_ids
     ) {
       ${SAVE_POST_FIELDS}
     }

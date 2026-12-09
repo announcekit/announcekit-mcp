@@ -78,6 +78,9 @@ const TOOL_NEEDS: Record<string, { needs: Need[]; product?: string }> = {
   create_roadmap_item: { needs: [write("feedback")], product: "roadmap" },
   update_roadmap_item: { needs: [write("feedback")], product: "roadmap" },
   create_roadmap_status: { needs: [write("feedback")], product: "roadmap" },
+  list_kb_folders: { needs: [read("kb")], product: "knowledge_base" },
+  list_articles: { needs: [read("kb")], product: "knowledge_base" },
+  get_article: { needs: [read("kb")], product: "knowledge_base" },
 };
 
 const PRODUCT_NAMES: Record<string, string> = {
@@ -85,6 +88,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   nps: "NPS surveys",
   feature_requests: "Feature Requests",
   roadmap: "Roadmap",
+  knowledge_base: "the Knowledge Base",
 };
 
 const RANK: Record<string, number> = { none: 0, read: 1, write: 2 };

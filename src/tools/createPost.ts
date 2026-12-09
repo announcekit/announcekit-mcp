@@ -66,6 +66,13 @@ export default defineTool({
       ),
     is_draft: z.boolean().optional().describe("Save as draft. Defaults to true (recommended)."),
     labels: z.array(z.string()).optional().describe("Label IDs to assign (from list_labels)."),
+    kb_article_ids: z
+      .array(z.string())
+      .optional()
+      .describe(
+        "Knowledge Base articles linked to the post (ids from list_articles). Replaces the links; [] removes them; " +
+          "omit to leave them. Ids that are not articles of this workspace are skipped.",
+      ),
     visible_at: z.string().optional().describe("Schedule the visibility date (YYYY-MM-DD). If omitted, the post becomes visible now when published."),
     widget_ids: z
       .array(z.string())
@@ -133,6 +140,7 @@ export default defineTool({
          $type: String
          $segment_filters: JSONObject
          $image_id: ID
+         $kb_article_ids: [ID!]
        ) {
          savePost(
            project_id: $project_id
@@ -146,6 +154,7 @@ export default defineTool({
            type: $type
            segment_filters: $segment_filters
            image_id: $image_id
+           kb_article_ids: $kb_article_ids
          ) {
            ${SAVE_POST_FIELDS}
          }
@@ -162,6 +171,7 @@ export default defineTool({
         is_pinned: args.pin,
         expire_at: args.expire_at ?? undefined,
         flags: args.boosters ? withBoosters([], args.boosters) : undefined,
+        kb_article_ids: args.kb_article_ids,
       }
     );
 

@@ -8,8 +8,10 @@ import { summarizeTargeting, widgetNames } from "./widgetTargeting.js";
 import { boostersOf, draftSummary } from "./publishSummary.js";
 import { inAppOutlook, kindOf, MODAL_REFUSAL, readSettings, settingsResult } from "./boosterPost.js";
 import { editUrlOf } from "./postCommon.js";
+import { pickLocale } from "./kbCommon.js";
 
 interface PostResult {
+  project: { locale: string };
   post: {
     id: string;
     type: string | null;
@@ -28,6 +30,7 @@ interface PostResult {
     image: { src: string } | null;
     segment_filters: string | null;
     labels: Array<{ label: { id: string; name: string } }>;
+    kb_articles: Array<{ id: string; contents: Array<{ locale_id: string; title: string }> }>;
     contents: Array<{
       locale_id: string;
       title: string;
@@ -44,7 +47,7 @@ export default defineTool({
   description:
     "Reads a single post in full detail: status, dates, labels, which widgets it " +
     "is limited to, the cover image, the title/body for every locale, and edit_url " +
-    "(the post's editor in the dashboard), its email switch and boosters. For a draft, publish_summary says " +
+    "(the post's editor in the dashboard), its email switch and boosters, and the linked Knowledge Base articles (kb_articles). For a draft, publish_summary says " +
     "what publishing it with its stored options would do. Use before editing, translating, or reviewing a post. " +
     "type is post, notification (an in-app message: settings gives its kind, show and link, and a draft's in_app " +
     "who sees it and what it replaces) or nps.",
@@ -56,6 +59,7 @@ export default defineTool({
   handler: async ({ project_id, post_id }, { client }) => {
     const data = await client.graphql<PostResult>(
       `query GetPost($project_id: ID!, $post_id: ID!) {
+         project(project_id: $project_id) { locale }
          post(project_id: $project_id, post_id: $post_id) {
            id
            type
@@ -74,12 +78,13 @@ export default defineTool({
            image { src(size: "original") }
            segment_filters
            labels { label { id name } }
+           kb_articles { id contents { locale_id title } }
            contents { locale_id title body summary url }
          }
        }`,
       { project_id, post_id },
     );
-    const { segment_filters, image, flags, is_pushed, is_paused, ...p } = data.post;
+    const { segment_filters, image, flags, is_pushed, is_paused, kb_articles, ...p } = data.post;
     const widgets = await widgetNames(client, project_id, [segment_filters]);
     const kind = p.type === "notification" ? kindOf(flags) : null;
     const inApp =
@@ -105,6 +110,14 @@ export default defineTool({
       ...inApp,
       ...(image ? { cover_image: image.src } : {}),
       labels: p.labels.map((l) => l.label),
+      ...(kb_articles.length
+        ? {
+            kb_articles: kb_articles.map((a) => ({
+              id: String(a.id),
+              title: pickLocale(a.contents, data.project.locale)?.title ?? "",
+            })),
+          }
+        : {}),
       targeting: summarizeTargeting(segment_filters, widgets),
       // A Modal cannot be published, so there is no publish to sum up.
       ...(p.is_draft && kind !== "modal" ? { publish_summary: await draftSummary(client, project_id, post_id) } : {}),
