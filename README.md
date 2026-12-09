@@ -187,15 +187,18 @@ warnings. Every real publish and schedule answers the same summary, and `get_pos
 gives it for a draft. `published` / `scheduled` say what happened after the save,
 not what was asked.
 
-**In-app messages:** `create_in_app_message` makes a banner, pop-up or modal as
+**In-app messages:** `create_in_app_message` makes a banner or pop-up as
 a draft (title, text, `show`, dates, targeting, and a link for a banner: a
-pop-up or modal has none); `update_in_app_message` changes it, or pauses it with
+pop-up has none); `update_in_app_message` changes it, or pauses it with
 `paused: true`. Appearance stays as set in the dashboard. `create_post` and
 `update_post` handle changelog posts only. The widget shows one live message per
 kind at a time: the newest one the visitor's targeting matches, changelog posts
 with the same booster included. Publishing a new one takes the place of the one
 running, and one without targeting reaches every visitor of the widget at once,
-so the tools name both before it goes live.
+so the tools name both before it goes live. The widget does not show Modal
+messages: an older one is listed with kind `modal` and can be archived, but
+`publish_post`, `schedule_post` and `update_in_app_message` with
+`paused: false` refuse it.
 
 ### Publishing with email
 
