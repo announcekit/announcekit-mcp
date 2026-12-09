@@ -52,6 +52,13 @@ export interface FeatureRequestChanges {
   roadmap_item_id?: string;
 }
 
+export const PENDING_REFUSAL = "A request cannot be set back to pending. Archive it instead.";
+
+/** The dashboard never sets a request back to pending; call before any read or write. */
+export function assertNotPending(changes: Pick<FeatureRequestChanges, "approved">): void {
+  if (changes.approved === false) throw new ValidationError(PENDING_REFUSAL);
+}
+
 /** Throws a clear sentence unless the roadmap item is on this workspace's roadmap (not archived or deleted). */
 export async function assertRoadmapItem(client: AnnouncekitClient, project_id: string, issue_id: string): Promise<void> {
   try {
@@ -76,6 +83,7 @@ export async function saveFeatureRequestChanges(
   current: StoredFeatureRequest,
   changes: FeatureRequestChanges,
 ) {
+  assertNotPending(changes);
   const pl = await fetchProjectLocales(client, project_id);
   const same = (a: string | null, b: string) => (a ?? "").toLowerCase() === b.toLowerCase();
   // The API refuses a null summary in contents; left out, a language without a description stays without one.
@@ -107,8 +115,9 @@ export async function saveFeatureRequestChanges(
   if (changes.roadmap_item_id !== undefined) await assertRoadmapItem(client, project_id, changes.roadmap_item_id);
 
   const base = contents.find((c) => c.locale_id === pl.defaultLocale)!;
-  // Flags left out (undefined) are kept by the API.
-  const { approved, archived, internal } = changes;
+  // Flags left out (undefined) are kept by the API. Archiving also approves, as the dashboard's reject and archive do.
+  const { archived, internal } = changes;
+  const approved = archived === true ? true : changes.approved;
   const data = await client.graphql<{ saveFeatureRequest: StoredFeatureRequest }>(
     `mutation UpdateFeatureRequest($project_id: ID!, $feature_request_id: ID!, $issue_id: ID, $title: String!, $summary: String,
        $labels: [ID!], $is_archived: Boolean, $is_internal: Boolean, $is_approved: Boolean, $contents: [FeatureRequestContentInput!]!) {

@@ -146,6 +146,10 @@ takes `feature_request_id` to create an item and link the request, as the
 dashboard's Move to roadmap does. `update_roadmap_item` with `status_id` moves
 the item to the end of that column. `comment_feature_request` takes `status`:
 `public` (the default, shown on the portal) or `internal` (team only).
+As in the dashboard, `create_feature_request` creates a request approved unless
+`is_approved: false` is sent, a request cannot be set back to pending (archive
+it instead), and archiving also approves it. A roadmap item's summary is at most
+4,000 characters.
 `merge_feature_requests` moves the votes and comments of `duplicate_id` to
 `keep_id` and removes the duplicate; it cannot be undone, so the tool asks the
 model to name both requests and wait for a yes. The API refuses merge for a
@@ -163,11 +167,17 @@ shows it (texts, colours, landing page, tabs and sections; no raw options or
 custom CSS). `update_widget` changes a widget's `name`, and on a modern-layout
 widget its header `greeting`, `description` and palette `colors` (`primary`,
 `secondary`, `background`, `card_background`, `text`; hex). Only the keys sent
-change; every other option stays exactly as it was. Classic-layout texts and
+change; every other option stays exactly as it was. Colours need the plan's
+Themes capability (`widget_themes` in `get_workspace`). Classic-layout texts and
 colours, and every other widget setting, stay in the dashboard. `get_portal`
 returns a portal's address, custom domain, website, colour, description, theme
 and privacy flags; it never returns the injected script, IP lists or sign-in
 secrets. Portal settings are changed in the dashboard.
+
+**Labels:** `list_labels` returns `applies_to` for each label (`posts`,
+`feature_requests`, `roadmap`, `articles`). `save_label` on an update changes
+only the `applies_to_*` flags that are sent; a new label is usable everywhere
+unless a flag turns it off, and never on a product the workspace does not have.
 
 **Email digest:** with Workspace setup read, `get_workspace` includes
 `email_digest`: on or off, interval, send day, included and filtered labels,
@@ -306,7 +316,9 @@ only the people not emailed yet.
 
 `save_segment` takes the same conditions as `rules`, in an `all` (every item
 holds) or `any` (one holds) group, with at most one more level of groups.
-`list_segments` returns saved segments in that shape.
+`list_segments` returns saved segments in that shape. A segment title is 1 to
+64 characters, and a saved segment takes whole days for `seen_at` and
+`created_at` (`list_external_users` also takes fractions).
 
 ```jsonc
 // People named or mailed "acme" seen this month

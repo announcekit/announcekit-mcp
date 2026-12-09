@@ -14,7 +14,7 @@ import { assertDefaultLocale, fetchProjectLocales, matchEnabledLocale } from "./
 import { ValidationError } from "../core/errors.js";
 import { copyBodyImages, imagesHelp, imagesNote, resolveCover } from "./postImages.js";
 import { SAVE_POST_FIELDS, type SavePostResult } from "./postCommon.js";
-import { checkDate, optionInputs, postResult, withBoosters } from "./publishSummary.js";
+import { checkDate, optionInputs, postResult, withBoosters, PLAN_NOTE } from "./publishSummary.js";
 
 export default defineTool({
   name: "create_post",
@@ -27,6 +27,7 @@ export default defineTool({
     "Supports labels, scheduling via visible_at, pin, expiry, boosters, and limiting the post to specific " +
     "widgets. Only set is_draft=false to publish immediately when the user " +
     "explicitly asks to; it never emails subscribers (use publish_post or schedule_post for that). " +
+    PLAN_NOTE +
     imagesHelp(true),
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   inputSchema: {

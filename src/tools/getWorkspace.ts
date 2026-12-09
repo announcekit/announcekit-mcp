@@ -31,6 +31,8 @@ interface Plan {
   hasNps: boolean;
   hasNotify: boolean;
   hasTours: boolean;
+  hasPostCustomization: boolean;
+  hasThemes: boolean;
 }
 
 interface Area {
@@ -114,7 +116,7 @@ export default defineTool({
            plan {
              name hasSegmentation hasBoosters hasSubscriptions hasMultiLanguage hasCustomLabels
              hasUserTracking hasChangelog hasKnowledgeBase hasFeatureRequest hasRoadmap hasNps
-             hasNotify hasTours
+             hasNotify hasTours hasPostCustomization hasThemes
            }
            email_quota { limit used remaining resets_at subscribers }
          }
@@ -210,6 +212,8 @@ export default defineTool({
           multi_language: plan.hasMultiLanguage,
           custom_labels: plan.hasCustomLabels,
           user_tracking: plan.hasUserTracking,
+          post_customization: plan.hasPostCustomization,
+          widget_themes: plan.hasThemes,
         },
       },
       products: {

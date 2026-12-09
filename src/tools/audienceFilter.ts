@@ -65,8 +65,11 @@ function isCondition(item: unknown): item is Condition {
   return typeof item === "object" && item !== null && "field" in item;
 }
 
-/** One condition as a leaf of the tree; `path` names it in a refusal. */
-export function conditionNode(c: Condition, path: string): string[] {
+/**
+ * One condition as a leaf of the tree; `path` names it in a refusal.
+ * `wholeDays`: a saved segment takes whole days only, as the dashboard saves them.
+ */
+export function conditionNode(c: Condition, path: string, wholeDays = false): string[] {
   const field = c.field.trim();
   if (!field) throw new ValidationError(`${path}.field is empty. Use a field name from list_segments.`);
   if (AUDIENCE_ONLY.includes(field)) {
@@ -83,6 +86,9 @@ export function conditionNode(c: Condition, path: string): string[] {
   if (DATE_FIELDS.includes(field) && (op === "greater" || op === "lesser") && !/^\d+(\.\d+)?$/.test(value.trim())) {
     throw new ValidationError(`${path}: ${field} with greater / lesser takes a number of days (lesser 30 = within the last 30 days).`);
   }
+  if (wholeDays && DATE_FIELDS.includes(field) && (op === "greater" || op === "lesser") && !/^\d+$/.test(value.trim())) {
+    throw new ValidationError(`${path}: a saved segment takes whole days for ${field} (for example 30, not ${value.trim()}).`);
+  }
   return [op, field, value];
 }
 
@@ -94,7 +100,7 @@ function groupNode(group: Group, path: string, nested: boolean): unknown[] {
   if (!items.length) throw new ValidationError(`${path}.${key} is empty.`);
   const nodes = items.map((item, i) => {
     const at = `${path}.${key}[${i}]`;
-    if (isCondition(item)) return conditionNode(item, at);
+    if (isCondition(item)) return conditionNode(item, at, true);
     if (nested) throw new ValidationError(`${at}: rules support two levels of groups at most.`);
     return groupNode(item as Group, at, true);
   });

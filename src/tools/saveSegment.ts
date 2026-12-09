@@ -21,7 +21,12 @@ export default defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   inputSchema: {
     project_id: z.string().describe("The project ID"),
-    title: z.string().describe("The segment's title"),
+    title: z
+      .string()
+      .trim()
+      .min(1, "title is empty.")
+      .max(64, "A segment title can be at most 64 characters.")
+      .describe("The segment's title (1 to 64 characters)"),
     rules: rulesSchema,
     overwrite: z.boolean().optional().describe("true to change the rules of the existing segment with this title"),
   },

@@ -22,6 +22,8 @@ import {
   type WidgetRecord,
 } from "./widgetCommon.js";
 
+export const THEMES_REFUSAL = "Widget colours need Themes, which this workspace's plan does not include.";
+
 const color = z.string().regex(HEX_COLOR, "Use a hex colour like '#3778FF'.");
 
 export default defineTool({
@@ -29,7 +31,8 @@ export default defineTool({
   title: "Update Widget",
   description:
     "Changes a widget's name, and on a widget with the modern layout its header greeting, description and " +
-    "palette colours (primary, secondary, background, card_background, text; hex like '#3778FF'). Only what " +
+    "palette colours (primary, secondary, background, card_background, text; hex like '#3778FF'; colours need " +
+    "the Themes capability, see get_workspace). Only what " +
     "is sent changes; every other setting stays as it was. The modern layout has no title or main colour; " +
     "classic-layout texts and colours, and every other setting, are changed in the dashboard. The widget is " +
     "live on the customer's website and a change shows at once: before calling, tell the user exactly what " +
@@ -61,6 +64,15 @@ export default defineTool({
     const changesOptions = Object.keys(texts).length > 0 || Object.keys(colorChanges).length > 0;
     if (name === undefined && !changesOptions) {
       throw new ValidationError("Nothing to change: send name, greeting, description or colors.");
+    }
+
+    // The dashboard shows the Style tab only with Themes; the API does not check it.
+    if (Object.keys(colorChanges).length > 0) {
+      const { project } = await client.graphql<{ project: { plan: { hasThemes: boolean } } }>(
+        `query WidgetThemes($project_id: ID!) { project(project_id: $project_id) { plan { hasThemes } } }`,
+        { project_id },
+      );
+      if (!project.plan.hasThemes) throw new ValidationError(THEMES_REFUSAL);
     }
 
     // Read and save back to back; nothing is cached between calls.
