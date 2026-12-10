@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.announcekit/announcekit-mcp",
   "title": "AnnounceKit",
-  "description": "Manage AnnounceKit changelog posts, feedback, feature requests and roadmap from your AI client.",
+  "description": "Changelog, Knowledge Base, feature requests, roadmap, in-app messages, NPS, audience and analytics.",
   "websiteUrl": "https://announcekit.app",
   "repository": {
     "url": "https://github.com/announcekit/announcekit-mcp",
