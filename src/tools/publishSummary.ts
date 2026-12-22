@@ -13,7 +13,7 @@ import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ApiError, RateLimitError, ValidationError } from "../core/errors.js";
 import { parseFilter } from "./widgetTargeting.js";
 import { editUrlOf, SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
-import { inAppOutlook, kindOf, NPS_FLAG, refuseModal, refuseWithoutNps, surveyOutlook } from "./boosterPost.js";
+import { inAppOutlook, kindOf, NPS_FLAG, readSurveySettings, refuseModal, refuseWithoutNps, surveyOutlook } from "./boosterPost.js";
 
 /** The dashboard's booster names. The stored flags are named differently: boost-overlay is the Modal, boost-modal the Pop-up. */
 const BOOSTERS = { bar: "boost-bar", modal: "boost-overlay", popup: "boost-modal" } as const;
@@ -392,7 +392,13 @@ async function inAppBlock(client: AnnouncekitClient, project_id: string, p: Post
   if (p.type === "nps") {
     return {
       survey: p.flags.includes(NPS_FLAG)
-        ? await surveyOutlook(client, project_id, p.id, p.segment_filters)
+        ? await surveyOutlook(
+            client,
+            project_id,
+            p.id,
+            p.segment_filters,
+            !!(await readSurveySettings(client, project_id, p.id))?.identified_only,
+          )
         : { warning: "This survey has no boost-nps flag, so the widget does not show it: it was made without the NPS editor. Create a new one with create_nps_survey." },
     };
   }

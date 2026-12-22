@@ -183,7 +183,8 @@ date and applies only the options passed.
 
 `create_in_app_message` makes a banner or pop-up draft (title, text, `show`,
 dates, targeting, and a link for a banner); `create_nps_survey` makes a survey
-draft (the question, `ask_reason` and the follow-up, `show`, dates, targeting).
+draft (the question, `ask_reason` and the follow-up, `show`, dates, targeting,
+and `identified_only`: only visitors the app names with a user ID see it).
 `update_in_app_message` and `update_nps_survey` change them, or pause them with
 `paused: true`. Both go live with `publish_post` / `schedule_post`; editing a
 live one also needs Publish & send. Appearance stays as set in the dashboard.

@@ -84,7 +84,7 @@ export default defineTool({
         edit_url: editUrlOf(saved),
       },
       settings: surveySettingsResult(question, settings),
-      ...(await surveyOutlook(client, project_id, saved.id, segment_filters ?? null)),
+      ...(await surveyOutlook(client, project_id, saved.id, segment_filters ?? null, settings.identified_only)),
       note:
         "Saved as a DRAFT. Before it goes live, tell the user who sees it (audience) and what it replaces; " +
         "publish_post starts it now, schedule_post at a set time.",
