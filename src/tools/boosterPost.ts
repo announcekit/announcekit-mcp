@@ -237,6 +237,7 @@ async function outlook(
   live: () => Promise<Live | null | undefined>,
   label: string,
   plural: string,
+  identifiedOnly = false,
 ) {
   const raw = typeof segment_filters === "string" ? safeParse(segment_filters) : segment_filters;
   const targeted = parseFilter(raw) !== null && !(raw as { disabled?: boolean } | null)?.disabled;
@@ -247,17 +248,25 @@ async function outlook(
       : current === null
         ? null
         : { ...current, note: `Once this goes live it takes the place of "${current.title}" for the visitors both reach: one ${label} shows at a time, the newest.` };
-  return {
-    audience: targeted ? summarizeTargeting(raw, widgets).summary : "Every visitor of the widget, from the moment it goes live.",
-    replaces,
-  };
+  const noId = `Visitors without a user ID see no ${label} while this is the newest live one.`;
+  const audience = targeted
+    ? `${summarizeTargeting(raw, widgets).summary}${identifiedOnly ? ` Only identified users among them see it. ${noId}` : ""}`
+    : identifiedOnly
+      ? `Only identified users (people the app names to the widget with a user ID), from the moment it goes live. ${noId}`
+      : "Every visitor of the widget, from the moment it goes live.";
+  return { audience, replaces };
 }
 
 export const inAppOutlook = (client: AnnouncekitClient, project_id: string, post_id: string, kind: Kind, segment_filters: unknown) =>
   outlook(client, project_id, segment_filters, () => liveOfKind(client, project_id, kind, post_id), KINDS[kind].label, "messages");
 
-export const surveyOutlook = (client: AnnouncekitClient, project_id: string, post_id: string, segment_filters: unknown) =>
-  outlook(client, project_id, segment_filters, () => liveSurvey(client, project_id, post_id), "NPS survey", "surveys");
+export const surveyOutlook = (
+  client: AnnouncekitClient,
+  project_id: string,
+  post_id: string,
+  segment_filters: unknown,
+  identifiedOnly = false,
+) => outlook(client, project_id, segment_filters, () => liveSurvey(client, project_id, post_id), "NPS survey", "surveys", identifiedOnly);
 
 function safeParse(s: string): unknown {
   try {
@@ -316,6 +325,14 @@ export const surveyInputs = {
       "until_answered: it keeps showing until the person gives a score (the default); until_closed: closing it counts " +
         "as done; once: each person sees it one time, answered or not.",
     ),
+  identified_only: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only identified users can answer: true shows the survey only to people the app names to the widget with a " +
+        "user ID (usually signed-in users); everyone else sees no survey, and if the app sends no user IDs nobody " +
+        "sees it. Default false. Omit on update to keep the stored value.",
+    ),
   ...scheduleInputs,
 };
 
@@ -343,6 +360,7 @@ export interface SurveySettings {
   interaction: string;
   follow_up_question: string;
   skip_reason: boolean;
+  identified_only: boolean;
   options: Record<string, unknown>;
 }
 
@@ -351,11 +369,12 @@ export async function readSurveySettings(client: AnnouncekitClient, project_id: 
   try {
     const data = await client.graphql<{ getNps: Omit<SurveySettings, "options"> & { options: unknown } }>(
       `query SurveySettings($project_id: ID!, $post_id: ID!) {
-         getNps(project_id: $project_id, post_id: $post_id) { interaction follow_up_question skip_reason options }
+         getNps(project_id: $project_id, post_id: $post_id) { interaction follow_up_question skip_reason identified_only options }
        }`,
       { project_id, post_id },
     );
-    return { ...data.getNps, skip_reason: !!data.getNps.skip_reason, options: optionsOf(data.getNps.options) };
+    const s = data.getNps;
+    return { ...s, skip_reason: !!s.skip_reason, identified_only: !!s.identified_only, options: optionsOf(s.options) };
   } catch (e) {
     if (isNotFound(e)) return null;
     throw e;
@@ -366,7 +385,7 @@ export async function readSurveySettings(client: AnnouncekitClient, project_id: 
 export function surveySettingsResult(question: string | null, s: SurveySettings | null) {
   if (!s) return null;
   const show = SURVEY_SHOW_NAMES.find((k) => SURVEY_SHOW[k] === s.interaction) ?? s.interaction;
-  return { show, question, ask_reason: !s.skip_reason, follow_up_question: s.follow_up_question };
+  return { show, question, ask_reason: !s.skip_reason, follow_up_question: s.follow_up_question, identified_only: s.identified_only };
 }
 
 /**
@@ -378,17 +397,18 @@ export async function saveSurveySettings(
   project_id: string,
   post_id: string,
   stored: SurveySettings | null,
-  change: { show?: SurveyShow; ask_reason?: boolean; follow_up_question?: string },
+  change: { show?: SurveyShow; ask_reason?: boolean; follow_up_question?: string; identified_only?: boolean },
 ): Promise<SurveySettings> {
   const options = { ...(stored ? stored.options : NPS_OPTIONS) };
   const row = {
     interaction: change.show ? SURVEY_SHOW[change.show] : stored?.interaction || SURVEY_SHOW.until_answered,
     skip_reason: change.ask_reason !== undefined ? !change.ask_reason : !!stored?.skip_reason,
     follow_up_question: (change.follow_up_question ?? stored?.follow_up_question ?? "").trim() || DEFAULT_FOLLOW_UP,
+    identified_only: change.identified_only ?? !!stored?.identified_only,
   };
   await client.graphql(
-    `mutation SaveSurveySettings($project_id: ID!, $post_id: ID!, $interaction: String!, $follow_up_question: String, $options: JSONObject, $skip_reason: Boolean) {
-       saveNps(project_id: $project_id, post_id: $post_id, interaction: $interaction, follow_up_question: $follow_up_question, options: $options, skip_reason: $skip_reason) { id }
+    `mutation SaveSurveySettings($project_id: ID!, $post_id: ID!, $interaction: String!, $follow_up_question: String, $options: JSONObject, $skip_reason: Boolean, $identified_only: Boolean) {
+       saveNps(project_id: $project_id, post_id: $post_id, interaction: $interaction, follow_up_question: $follow_up_question, options: $options, skip_reason: $skip_reason, identified_only: $identified_only) { id }
      }`,
     { project_id, post_id, ...row, options: JSON.stringify(options) },
   );

@@ -96,6 +96,15 @@ export default defineTool({
     const { segment_filters, image, flags, is_pushed, is_paused, kb_articles, ...p } = data.post;
     const widgets = await widgetNames(client, project_id, [segment_filters]);
     const kind = p.type === "notification" ? kindOf(flags) : null;
+    const surveyBlock = async () => {
+      const s = await readSurveySettings(client, project_id, post_id);
+      return {
+        settings:
+          surveySettingsResult(pickLocale(p.contents, data.project.locale)?.title ?? null, s) ??
+          "No settings saved: it was made without the NPS editor. update_nps_survey saves the defaults.",
+        ...(p.is_draft ? { survey: await surveyOutlook(client, project_id, post_id, segment_filters, !!s?.identified_only) } : {}),
+      };
+    };
     const inApp =
       p.type === "notification"
         ? {
@@ -105,14 +114,7 @@ export default defineTool({
             ...(!p.is_draft || !kind ? {} : { in_app: await inAppOutlook(client, project_id, post_id, kind, segment_filters) }),
           }
         : p.type === "nps"
-          ? {
-              settings:
-                surveySettingsResult(
-                  pickLocale(p.contents, data.project.locale)?.title ?? null,
-                  await readSurveySettings(client, project_id, post_id),
-                ) ?? "No settings saved: it was made without the NPS editor. update_nps_survey saves the defaults.",
-              ...(p.is_draft ? { survey: await surveyOutlook(client, project_id, post_id, segment_filters) } : {}),
-            }
+          ? await surveyBlock()
           : {};
     return {
       ...p,

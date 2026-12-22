@@ -114,7 +114,11 @@ export default defineTool({
     let settings = await readSurveySettings(client, project_id, post_id);
     // A survey without a settings row (a failed create) gets one with the defaults.
     const writesSettings =
-      !settings || args.show !== undefined || args.ask_reason !== undefined || args.follow_up_question !== undefined;
+      !settings ||
+      args.show !== undefined ||
+      args.ask_reason !== undefined ||
+      args.follow_up_question !== undefined ||
+      args.identified_only !== undefined;
     if (writesSettings) {
       try {
         settings = await saveSurveySettings(client, project_id, post_id, settings, args);
@@ -140,7 +144,7 @@ export default defineTool({
       ...(live
         ? { note: status === "live" ? "It is live: the change shows to visitors at once." : "It is scheduled: the change applies when it goes live." }
         : {
-            ...(await surveyOutlook(client, project_id, post_id, targeting ?? p.segment_filters)),
+            ...(await surveyOutlook(client, project_id, post_id, targeting ?? p.segment_filters, !!settings?.identified_only)),
             note:
               args.paused === false && p.is_paused
                 ? "The pause is lifted and it is a draft: publish_post takes it live, after telling the user who sees it and what it replaces."
