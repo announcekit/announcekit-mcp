@@ -13,7 +13,7 @@ import type { AnnouncekitClient } from "../client/announcekitClient.js";
 import { ApiError, RateLimitError, ValidationError } from "../core/errors.js";
 import { parseFilter } from "./widgetTargeting.js";
 import { editUrlOf, SAVE_POST_MUTATION, type SavePostResult } from "./postCommon.js";
-import { inAppOutlook, kindOf, NPS_FLAG, readSurveySettings, refuseModal, refuseWithoutNps, surveyOutlook } from "./boosterPost.js";
+import { inAppOutlook, kindOf, NPS_FLAG, readSurveySettings, refuseWithoutNps, surveyOutlook } from "./boosterPost.js";
 
 /** The dashboard's booster names. The stored flags are named differently: boost-overlay is the Modal, boost-modal the Pop-up. */
 const BOOSTERS = { bar: "boost-bar", modal: "boost-overlay", popup: "boost-modal" } as const;
@@ -263,7 +263,9 @@ export function buildSummary(c: PublishContext, s: SummaryInput) {
     } else if (c.widgets && !c.widgets.some((w) => w.version >= 2)) {
       warnings.push("Boosters show only in a version 2 widget, and this workspace has none: they are not shown.");
     }
-    if (s.boosters.includes("modal")) warnings.push("The Modal booster shows only while this post is the newest in the widget.");
+    // Changelog posts only: the widget keeps an in-app Modal message whatever the newest post is.
+    if (s.boosters.includes("modal") && (p.type ?? "post") === "post")
+      warnings.push("The Modal booster shows only while this post is the newest in the widget.");
   }
   if (c.widgets?.length === 0 && c.changelogOn === false && !sends && !s.boosters.length) {
     warnings.push("The post reaches nobody: no widget, the changelog page is off, no email and no booster.");
@@ -322,7 +324,6 @@ export async function runPublish(client: AnnouncekitClient, args: PublishArgs, w
   checkDate(args.expire_at, "expire_at");
   const read = await readPublishContext(client, args.project_id, args.post_id, args.email_subscribers);
   const p = read.post;
-  if (p.type === "notification") refuseModal(p.flags);
   if (p.type === "nps") refuseWithoutNps(read.products);
   if (args.boosters !== undefined && (p.type ?? "post") !== "post") {
     throw new ValidationError(
@@ -403,9 +404,8 @@ async function inAppBlock(client: AnnouncekitClient, project_id: string, p: Post
     };
   }
   const kind = kindOf(p.flags);
-  // A Modal is refused before this.
-  if (!kind || kind === "modal") {
-    return { in_app: { kind: null, warning: "This in-app message has no kind (banner or pop-up): the widget does not show it." } };
+  if (!kind) {
+    return { in_app: { kind: null, warning: "This in-app message has no kind (banner, pop-up or modal): the widget does not show it." } };
   }
   return { in_app: { kind, ...(await inAppOutlook(client, project_id, p.id, kind, p.segment_filters)) } };
 }

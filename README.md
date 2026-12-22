@@ -59,8 +59,8 @@ client's next tool list (hosted: within a minute; local: after a restart).
   a draft), and `update_article` with `archived: true` takes an article down.
 - **Replies by email** (`reply_feature_request`) need the workspace's own email
   sender, and the model names the recipients and waits for a yes.
-- **In-app messages are a banner or a pop-up.** The widget does not show Modal
-  messages: an older one can be changed, paused or archived, never taken live.
+- **In-app messages are a banner, a pop-up or a modal**, the three kinds the
+  dashboard makes. Their appearance is set in the dashboard.
 
 ---
 
@@ -181,8 +181,8 @@ date and applies only the options passed.
 
 ### In-app messages and NPS surveys
 
-`create_in_app_message` makes a banner or pop-up draft (title, text, `show`,
-dates, targeting, and a link for a banner); `create_nps_survey` makes a survey
+`create_in_app_message` makes a banner, pop-up or modal draft (title, text,
+`show`, dates, targeting, and a link for a banner); `create_nps_survey` makes a survey
 draft (the question, `ask_reason` and the follow-up, `show`, dates, targeting,
 and `identified_only`: only visitors the app names with a user ID see it).
 `update_in_app_message` and `update_nps_survey` change them, or pause them with

@@ -15,9 +15,8 @@ export default defineTool({
     "pin, expire_at, boosters. dry_run: true saves nothing and answers what would happen. Before scheduling " +
     "with email, run dry_run, tell the person how many subscribers it reaches, and send only after they agree. " +
     "An in-app message goes live unpaused and takes the place of the live one of its kind; before scheduling, run " +
-    "dry_run and tell the user who sees it and what it replaces (in_app). A Modal in-app message is refused: the " +
-    "widget does not show it. An NPS survey likewise goes live unpaused and takes the place of the live survey; " +
-    "tell the user who sees it and what it replaces (survey). " +
+    "dry_run and tell the user who sees it and what it replaces (in_app). An NPS survey likewise goes live " +
+    "unpaused and takes the place of the live survey; tell the user who sees it and what it replaces (survey). " +
     PLAN_NOTE,
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   inputSchema: {

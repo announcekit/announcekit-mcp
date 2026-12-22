@@ -17,26 +17,10 @@ import { parseFilter, summarizeTargeting, widgetNames } from "./widgetTargeting.
 export const KINDS = {
   banner: { flag: "boost-bar", type: "bar", label: "Banner", titleMax: 120 },
   popup: { flag: "boost-modal", type: "modal", label: "Pop-up", titleMax: 40 },
+  modal: { flag: "boost-overlay", type: "overlay", label: "Modal", titleMax: 120 },
 } as const;
 export type Kind = keyof typeof KINDS;
-export const KIND_NAMES = ["banner", "popup"] as const;
-
-/**
- * The Modal (boost-overlay): the dashboard no longer makes one and the widget does not show it. An older message can
- * carry it: it is listed and can be edited, paused or archived, but never taken live.
- */
-const MODAL = { flag: "boost-overlay", type: "overlay", label: "Modal", titleMax: 120 } as const;
-export type StoredKind = Kind | "modal";
-const spec = (kind: StoredKind) => (kind === "modal" ? MODAL : KINDS[kind]);
-
-export const MODAL_REFUSAL =
-  "This is a Modal in-app message, and the widget does not show Modal messages, so it cannot go live. " +
-  "Archive it with archive_post, or create a banner or pop-up with create_in_app_message.";
-
-/** publish_post, schedule_post and update_in_app_message paused: false: a Modal is refused before anything is saved. */
-export function refuseModal(flags: string[]): void {
-  if (flags.includes(MODAL.flag)) throw new ValidationError(MODAL_REFUSAL);
-}
+export const KIND_NAMES = ["banner", "popup", "modal"] as const;
 
 const SHOW = { once: "seen_once", until_expired: "until_expire" } as const;
 export type Show = keyof typeof SHOW;
@@ -87,7 +71,7 @@ export const messageInputs = {
     .optional()
     .describe(
       "Banner only: where a click on the banner leads (a full https:// link); an action button set in the dashboard " +
-        "takes its place. A pop-up has no link: its action button is set in the dashboard. \"\" removes it.",
+        "takes its place. A pop-up or modal has no link: its action button is set in the dashboard. \"\" removes it.",
     ),
   show: z
     .enum(SHOW_NAMES)
@@ -96,28 +80,25 @@ export const messageInputs = {
   ...scheduleInputs,
 };
 
-export const kindOf = (flags: string[]): StoredKind | null =>
-  KIND_NAMES.find((k) => flags.includes(KINDS[k].flag)) ?? (flags.includes(MODAL.flag) ? "modal" : null);
+export const kindOf = (flags: string[]): Kind | null => KIND_NAMES.find((k) => flags.includes(KINDS[k].flag)) ?? null;
 
 /** The post's flags with exactly this kind's flag; flags that are not kinds stay as stored. */
-export function withKind(stored: string[], kind: StoredKind): string[] {
-  const kindFlags: string[] = [...KIND_NAMES.map((k) => KINDS[k].flag), MODAL.flag];
-  return [...stored.filter((f) => !kindFlags.includes(f)), spec(kind).flag];
+export function withKind(stored: string[], kind: Kind): string[] {
+  const kindFlags: string[] = KIND_NAMES.map((k) => KINDS[k].flag);
+  return [...stored.filter((f) => !kindFlags.includes(f)), KINDS[kind].flag];
 }
 
 const textLength = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&[#a-z0-9]+;/gi, "x").trim().length;
 
 /**
  * The dashboard editor's limits: the title by kind, the text (without HTML) for a pop-up or modal. Only a banner
- * follows the settings link: an in-app pop-up ignores clicks outside its action button, a modal has no link.
+ * follows the settings link: a pop-up or modal ignores clicks outside its action button.
  */
-export function checkTexts(kind: StoredKind, title?: string, body?: string, link_url?: string): void {
-  const { label, titleMax } = spec(kind);
+export function checkTexts(kind: Kind, title?: string, body?: string, link_url?: string): void {
+  const { label, titleMax } = KINDS[kind];
   if (kind !== "banner" && link_url?.trim()) {
     throw new ValidationError(
-      kind === "popup"
-        ? "A Pop-up has no link: only its action button, set in the dashboard, opens one. Leave link_url out, or use a banner."
-        : "A Modal has no link: a click on it opens nothing. Leave link_url out, or use a banner for a link.",
+      `A ${label} has no link: only its action button, set in the dashboard, opens one. Leave link_url out, or use a banner.`,
     );
   }
   if (title !== undefined && !title.trim()) throw new ValidationError("The title cannot be empty: it is the text people see.");
@@ -162,7 +143,7 @@ export async function readSettings(client: AnnouncekitClient, project_id: string
 }
 
 /** The settings as the tools answer them. */
-export function settingsResult(kind: StoredKind | null, s: Settings | null) {
+export function settingsResult(kind: Kind | null, s: Settings | null) {
   if (!s) return null;
   const show = SHOW_NAMES.find((k) => SHOW[k] === s.interaction) ?? s.interaction;
   return { kind, show, ...(kind === "banner" ? { link_url: s.url || null } : {}) };
@@ -176,15 +157,16 @@ export async function saveSettings(
   client: AnnouncekitClient,
   project_id: string,
   post_id: string,
-  kind: StoredKind,
+  kind: Kind,
   stored: Settings | null,
   change: { link_url?: string; show?: Show },
 ): Promise<Settings> {
-  const type = spec(kind).type;
+  const type = KINDS[kind].type;
   const options = { ...(stored ? stored.options : DEFAULT_OPTIONS) };
-  if (type === "bar" || type === "modal") {
-    for (const key of ["showdelay", "hidedelay"]) if (options[key] === undefined || options[key] === null || options[key] === "") options[key] = 0;
-  }
+  // A new Modal gets the picker's default size.
+  if (!stored && type === "overlay") options["booster-overlay-size"] = "default";
+  // The editor saves empty delays as 0 for every kind.
+  for (const key of ["showdelay", "hidedelay"]) if (options[key] === undefined || options[key] === null || options[key] === "") options[key] = 0;
   const vars = {
     project_id,
     post_id,
